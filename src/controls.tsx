@@ -16,6 +16,7 @@ export function Sheet({
   useEffect(() => {
     const d = ref.current!;
     d.showModal();
+    d.querySelector<HTMLInputElement>("[data-initial-focus]")?.focus();
     return () => d.close();
   }, []);
   return (

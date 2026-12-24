@@ -123,3 +123,57 @@ test("radar, keyboard focus and low motion", async ({ page }) => {
   await page.keyboard.press("/");
   await expect(page.getByRole("searchbox")).toBeFocused();
 });
+
+test("searches, alerts, daily picks and comparison on a phone", async ({
+  page,
+}) => {
+  test.skip(smoke);
+  await page.setViewportSize({ width: 375, height: 850 });
+  const click = async (name: string) =>
+    page.getByRole("button", { name, exact: true }).first().click();
+  const escape = () => page.keyboard.press("Escape");
+  const sheet = page.getByRole("dialog");
+  for (let k = 0; k < 3; k++) await click("Add to comparison");
+  await expect(
+    page.getByRole("button", { name: "Add to comparison" }).first(),
+  ).toBeDisabled();
+  await click("Compare issues");
+  await expect(sheet.locator("tr").first().locator("td")).toHaveCount(3);
+  await click("Clear comparison");
+  await escape();
+  await page.getByRole("searchbox").fill("python");
+  await click("Saved searches");
+  await page.getByLabel("Search name").fill("Data work");
+  await click("Save search");
+  await expect(sheet.getByText("Data work")).toBeVisible();
+  await escape();
+  await click("Unassignment alerts");
+  await click("Mark all read");
+  await escape();
+  await page.reload();
+  await click("Unassignment alerts");
+  await expect(sheet.getByText("Mark all read")).toHaveCount(0);
+  await escape();
+  await click("Saved searches");
+  await click("Open search");
+  await expect(page.getByRole("searchbox")).toHaveValue("python");
+  await click("Share search");
+  const link = await page.getByLabel("Search link").inputValue();
+  await escape();
+  await page.goto(link);
+  await page.reload();
+  await expect(page.getByRole("searchbox")).toHaveValue("python");
+  await page.keyboard.press("Control+k");
+  await expect(page.getByLabel("Find command")).toBeFocused();
+  await page.keyboard.type("daily");
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("dialog", { name: "Daily picks" }).locator("article"),
+  ).toHaveCount(2);
+  await expect(
+    page.getByRole("dialog").getByText("Likely available", { exact: true }),
+  ).toHaveCount(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    375,
+  );
+});

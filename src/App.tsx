@@ -1,4 +1,6 @@
-import { Filters, ActiveFilters, blank, inRange, sorts } from "./Filters";
+import { matching, decode } from "./discovery";
+import { Tools, ToolBar, useInbox } from "./Tools";
+import { Filters, ActiveFilters, blank, sorts } from "./Filters";
 import { Skyline, Overview, Sidebar, ProjectRadar } from "./Radar";
 import {
   useDeferredValue,
@@ -42,7 +44,6 @@ import {
 } from "lucide-react";
 import {
   restore,
-  aliases,
   initial,
   load,
   demo,
@@ -126,6 +127,15 @@ export default function App() {
   useEffect(() => {
     function shortcuts(e: KeyboardEvent) {
       if (
+        (e.metaKey || e.ctrlKey) &&
+        e.key.toLowerCase() === "k" &&
+        !document.querySelector("dialog[open]")
+      ) {
+        e.preventDefault();
+        show("commands");
+        return;
+      }
+      if (
         e.metaKey ||
         e.altKey ||
         e.ctrlKey ||
@@ -203,7 +213,17 @@ export default function App() {
     return () => clearInterval(timer);
   }, []);
   useEffect(() => {
-    const repo = new URLSearchParams(search).get("repo");
+    const params = new URLSearchParams(search);
+    const shared = params.get("filters");
+    if (shared !== null) {
+      const parsed = decode(shared);
+      set(parsed ?? blank);
+      show(parsed ? "" : "badLink");
+      more(20);
+      window.scrollTo(0, 0);
+      return;
+    }
+    const repo = params.get("repo");
     set({ ...blank, ...(repo ? { repo, status: [...statuses] } : {}) });
     show("");
     more(20);
@@ -242,9 +262,22 @@ export default function App() {
     );
     // Time-sensitive evidence and freshness are recomputed every minute.
   }, [data, profile, baseline, tick]);
+  const [compare, choose] = useState<number[]>([]);
+  const toggleCompare = useCallback(
+    (id: number) =>
+      choose((ids) =>
+        ids.includes(id)
+          ? ids.filter((x) => x !== id)
+          : ids.length < 3
+            ? [...ids, id]
+            : ids,
+      ),
+    [],
+  );
+  const inbox = useInbox(rows, local);
   const deferred = useDeferredValue(f);
   const q = deferred.q.trim().toLowerCase();
-  const querySkill = aliases.get(q);
+
   const grouped = useMemo(() => {
     const ids = new Set<string>();
     const projects = new Map<number, typeof rows>();
@@ -270,85 +303,33 @@ export default function App() {
   const results = useMemo(() => {
     const f = deferred;
     if (page === 1 || page === 4) return [];
-    return rows
-      .filter(({ i, p, rank, text, categories }) => {
-        if (
-          querySkill
-            ? !i.skills.includes(querySkill) && !p.skills.includes(querySkill)
-            : /^#\d+$/.test(q)
-              ? i.number !== Number(q.slice(1))
-              : !text.includes(q)
-        )
-          return false;
-        if (page === 2) return !!local.bookmarks[i.id];
-        if (page === 3) return !!local.tracker[i.id];
-        const removed = !!i.unassigned && days(i.unassigned) < 7;
-        if (
-          ![
-            true,
-            i.difficulty === "Beginner",
-            i.status === "LIKELY_AVAILABLE",
-            days(i.created) < 1,
-            categories.includes("Documentation"),
-            removed,
-            !!local.bookmarks[i.id],
-          ][f.quick]
-        )
-          return false;
-        if (
-          f.status.length
-            ? !f.status.includes(i.status)
-            : f.quick !== 6 &&
-              !statuses.slice(0, 2).includes(i.status) &&
-              !(profile.uncertain && i.status === "UNKNOWN")
-        )
-          return false;
-        return (
-          (!f.level.length || f.level.includes(i.difficulty)) &&
-          (!f.mine ||
-            [...i.skills, ...p.skills].some((s) =>
-              profile.skills.includes(s),
-            )) &&
-          (!f.swoc || (!!i.program.length && !i.excluded)) &&
-          (!f.clear || i.competition === 0) &&
-          (!f.removed || removed) &&
-          (!f.complete || i.complete) &&
-          rank.total >= f.min &&
-          (!f.repo.startsWith("All ") ? f.repo === p.full : true) &&
-          (f.skill === blank.skill ||
-            [...p.skills, ...i.skills].includes(f.skill)) &&
-          (f.kind === blank.kind || categories.includes(f.kind)) &&
-          inRange(i.created, f.created) &&
-          inRange(i.updated, f.updated)
-        );
-      })
-      .sort((a, b) => {
-        let difference = b.rank.total - a.rank.total;
-        switch (f.sort) {
-          case sorts[1]:
-            difference = b.i.created.localeCompare(a.i.created);
-            break;
-          case sorts[2]:
-            difference = b.i.updated.localeCompare(a.i.updated);
-            break;
-          case sorts[3]:
-            difference = (a.i.competition ?? 1e6) - (b.i.competition ?? 1e6);
-            break;
-          case sorts[4]:
-            difference = (b.i.verified || "").localeCompare(a.i.verified || "");
-            break;
-        }
-        return (
-          difference ||
-          b.i.activity.localeCompare(a.i.activity) ||
-          Number(b.i.complete) - Number(a.i.complete) ||
-          a.i.id - b.i.id
-        );
-      });
+    return matching(rows, f, local, page).sort((a, b) => {
+      let difference = b.rank.total - a.rank.total;
+      switch (f.sort) {
+        case sorts[1]:
+          difference = b.i.created.localeCompare(a.i.created);
+          break;
+        case sorts[2]:
+          difference = b.i.updated.localeCompare(a.i.updated);
+          break;
+        case sorts[3]:
+          difference = (a.i.competition ?? 1e6) - (b.i.competition ?? 1e6);
+          break;
+        case sorts[4]:
+          difference = (b.i.verified || "").localeCompare(a.i.verified || "");
+          break;
+      }
+      return (
+        difference ||
+        b.i.activity.localeCompare(a.i.activity) ||
+        Number(b.i.complete) - Number(a.i.complete) ||
+        a.i.id - b.i.id
+      );
+    });
   }, [
     rows,
     q,
-    querySkill,
+
     page,
     deferred,
     page === 2 || deferred.quick === 6 ? local.bookmarks : null,
@@ -544,6 +525,9 @@ export default function App() {
               </button>
             )}
           </div>
+          {!page && data && (
+            <ToolBar inbox={inbox} show={show} count={compare.length} />
+          )}
           {!page && !local.done && (
             <div className="mobileStart">
               <button onClick={() => show("prefs")}>
@@ -683,6 +667,9 @@ export default function App() {
               {...r}
               compact={compact}
               tracking={page === 3}
+              comparing={compare.includes(r.i.id)}
+              full={compare.length >= 3}
+              toggleCompare={toggleCompare}
               local={local}
               update={update}
             />
@@ -768,6 +755,11 @@ export default function App() {
             <a
               className="sourceCode"
               aria-label="Star SWoC Radar on GitHub"
+              aria-description={
+                data?.coverage.stars === undefined
+                  ? undefined
+                  : data.coverage.stars + " stars at last refresh"
+              }
               title="Star SWoC Radar on GitHub"
               href="https://github.com/EklavyPatel/SWoC-Radar"
               target="_blank"
@@ -777,6 +769,14 @@ export default function App() {
               <span>
                 Star<span> on GitHub</span>
               </span>
+              {data?.coverage.stars !== undefined && (
+                <code
+                  className="stars"
+                  title={"Stars at refresh · " + ago(data.at)}
+                >
+                  {data.coverage.stars.toLocaleString("en-US")}
+                </code>
+              )}
             </a>
             <button
               aria-label="Switch theme"
@@ -784,9 +784,13 @@ export default function App() {
             >
               {local.light ? <Moon /> : <Sun />}
             </button>
-            <button className="primary" onClick={() => show("prefs")}>
+            <button
+              className="primary"
+              aria-label="Preferences"
+              onClick={() => show("prefs")}
+            >
               <SlidersHorizontal />
-              Preferences
+              <span>Preferences</span>
             </button>
           </div>
         </div>
@@ -844,6 +848,16 @@ export default function App() {
           </button>
         )}
       </main>
+      {!!compare.length && [0, 2, 3].includes(page) && (
+        <div className="compareTray">
+          <button onClick={() => show("compare")}>
+            Compare {compare.length} / 3 <ArrowUpRight />
+          </button>
+          <button aria-label="Clear selection" onClick={() => choose([])}>
+            <X />
+          </button>
+        </div>
+      )}
       <footer className="container">
         Independent community tool for SWoC contributors. Availability is
         estimated from public GitHub information. Always confirm on GitHub
@@ -865,6 +879,7 @@ export default function App() {
           reset={() => {
             if (confirm("Remove all preferences, saved issues and notes?")) {
               setLocal(initial);
+              choose([]);
               baselineSet(null);
               show("");
               filter(blank);
@@ -872,6 +887,28 @@ export default function App() {
           }}
         />
       )}
+      <Tools
+        key={modal}
+        {...{
+          modal,
+          show,
+          f,
+          local,
+          update,
+          rows,
+          inbox,
+          compare,
+          toggleCompare,
+          choose,
+          data,
+          page,
+        }}
+        apply={(next) => {
+          filter(next);
+          show("");
+          window.scrollTo(0, 0);
+        }}
+      />
       {modal === "filter" && (
         <Sheet title="Discovery filters" close={() => show("")}>
           {filters}

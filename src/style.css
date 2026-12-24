@@ -1944,3 +1944,337 @@ main:has(.feed):not(:has(.workspace)) {
     min-height: 40px;
   }
 }
+
+/* Discovery actions */
+.sourceCode .stars {
+  font-size: 12px;
+  padding-left: 8px;
+  border-left: 1px solid var(--edge);
+  color: var(--text);
+}
+.tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  margin: 6px 0 0;
+  container-type: inline-size;
+}
+.tools button,
+.vs {
+  min-height: 34px;
+  border-radius: 7px;
+  gap: 5px;
+  padding: 0 6px;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.tools button:first-child {
+  color: var(--purple);
+}
+.tools button:hover,
+.vs:hover,
+.tools .chosen,
+.vs[aria-pressed="true"],
+.cmd.chosen,
+.cmd:hover {
+  background: var(--soft);
+  color: var(--purple);
+}
+.tools svg {
+  width: 16px;
+  height: 16px;
+}
+.tools b {
+  min-width: 17px;
+  padding: 1px 4px;
+  border-radius: 6px;
+  color: var(--bg);
+  background: var(--accent);
+  font: bold 11px/1.35 monospace;
+}
+.tools kbd {
+  font: 11px monospace;
+  padding: 3px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+}
+.tools + .quick {
+  margin-top: 4px;
+}
+.vs {
+  min-width: 28px;
+  min-height: 30px;
+  justify-content: center;
+  padding: 4px;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.compareTray {
+  position: fixed;
+  display: flex;
+  gap: 5px;
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 5px;
+  background: #6542c5;
+  box-shadow: 0 4px 22px #0006;
+  border: 1px solid #ac94ff;
+  border-radius: 12px;
+  z-index: 11;
+  white-space: nowrap;
+}
+.compareTray button {
+  color: white;
+  padding: 8px;
+  font-weight: 650;
+}
+.compareTray button:hover {
+  background: #ffffff12;
+}
+.compareTray button + button {
+  border-left: 1px solid #ffffff45;
+}
+.toolSheet input {
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  padding: 11px;
+  background: var(--bg);
+  color: var(--text);
+  width: 100%;
+  min-width: 0;
+}
+.toolSheet > input,
+.toolSheet p,
+.toolSheet form {
+  margin-bottom: 15px;
+}
+.toolSheet p {
+  color: var(--muted);
+}
+.toolSheet form .primary {
+  white-space: nowrap;
+  height: 44px;
+}
+.toolSheet summary {
+  margin-top: 12px;
+  color: var(--purple);
+  cursor: pointer;
+}
+.toolSheet .issue {
+  margin-top: 12px;
+  background: var(--bg);
+}
+.toolSheet .issue .repo {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.toolSheet .issue .repo a {
+  overflow-wrap: anywhere;
+}
+.toolSheet .issue > .row:first-child > .row:last-child {
+  gap: 6px;
+}
+.toolSheet .issue .title {
+  font-size: 16px;
+}
+.toolSheet .issue .actions {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.toolSheet.searches strong {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.toolSheet.searches section {
+  padding: 14px 0;
+}
+dialog:has(.toolSheet.commands) {
+  margin: 8vh auto auto;
+  height: auto;
+  max-height: 84dvh;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  box-shadow: 0 25px 90px #0007;
+}
+.cmd {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 8px;
+}
+.cmd kbd {
+  font: 12px monospace;
+}
+dialog:has(.toolSheet.compare) {
+  width: min(1050px, 100%);
+}
+.matrix {
+  overflow: auto;
+  border-radius: 12px;
+  border: 1px solid var(--edge);
+}
+.matrix table {
+  border-collapse: collapse;
+  text-align: left;
+  width: 100%;
+}
+.matrix td,
+.matrix th {
+  vertical-align: top;
+  border-bottom: 1px solid var(--edge);
+  padding: 13px;
+  min-width: 206px;
+  max-width: 300px;
+  overflow-wrap: anywhere;
+}
+.matrix th {
+  min-width: 112px;
+  width: 120px;
+  position: sticky;
+  left: 0;
+  background: var(--bg);
+  font-size: 12px;
+  color: var(--muted);
+}
+.matrix a {
+  color: var(--purple);
+}
+.matrix tr:first-child td {
+  font-size: 15px;
+}
+.matrix small {
+  color: var(--muted);
+}
+.matrix .badge {
+  white-space: normal;
+}
+.matrix svg {
+  display: inline-block;
+  flex-shrink: 0;
+}
+@container (max-width:620px) {
+  .tools kbd,
+  .tools button:nth-child(5) span {
+    display: none;
+  }
+  .tools button {
+    padding: 0 4px;
+  }
+}
+@container (max-width:510px) {
+  .tools button:nth-child(3) span,
+  .tools button:nth-child(4) span {
+    display: none;
+  }
+  .tools button {
+    padding: 0 2px;
+    min-height: 38px;
+    min-width: 30px;
+    justify-content: center;
+  }
+}
+@container (max-width:400px) {
+  .tools button:nth-child(2) span {
+    display: none;
+  }
+  .tools button {
+    gap: 3px;
+  }
+}
+@container (max-width:340px) {
+  .tools button:has(b) {
+    position: relative;
+  }
+  .tools b {
+    position: absolute;
+    top: 0;
+    left: 58%;
+    font-size: 9px;
+    min-width: 13px;
+    padding: 0 2px;
+  }
+}
+@media (max-width: 480px) {
+  header:has(.stars) .primary span {
+    display: none;
+  }
+  header:has(.stars) .primary svg {
+    display: block;
+  }
+  header:has(.stars) .primary {
+    width: 36px;
+    justify-content: center;
+  }
+  .sourceCode .stars {
+    padding-left: 5px;
+  }
+  .matrix th {
+    min-width: 80px;
+    padding: 9px 5px;
+    font-size: 11px;
+  }
+  .matrix td {
+    padding: 9px;
+    min-width: 177px;
+  }
+  .issue > .row:first-child > .row:last-child {
+    gap: 4px;
+  }
+  .tools button {
+    min-height: 40px;
+  }
+}
+.toolSheet.searches form button {
+  flex-shrink: 0;
+}
+.swipe {
+  display: none;
+}
+@media (max-width: 680px) {
+  .swipe {
+    display: block;
+    margin-bottom: 8px;
+    color: var(--muted);
+  }
+  .matrix {
+    container-type: inline-size;
+  }
+  .matrix tr {
+    display: grid;
+    grid-auto-columns: max(50cqw, 130px);
+    grid-template-rows: auto 1fr;
+    width: max-content;
+    min-width: 100%;
+  }
+  .matrix th {
+    grid-column: 1/-1;
+    width: 100cqw;
+    max-width: none;
+    grid-row: 1;
+    padding: 5px 8px;
+    z-index: 1;
+  }
+  .matrix td {
+    grid-row: 2;
+    min-width: 0;
+    max-width: none;
+    padding: 10px 8px;
+    border-right: 1px solid var(--edge);
+  }
+  .matrix tr:first-child td {
+    font-size: 13px;
+  }
+  .matrix td:only-of-type {
+    width: 100cqw;
+    max-width: none;
+  }
+  .matrix td .badge {
+    font-size: 11px;
+  }
+}

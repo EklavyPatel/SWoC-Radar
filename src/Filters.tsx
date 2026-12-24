@@ -17,7 +17,7 @@ export const sorts = [
   "Lowest competition",
   "Recently verified",
 ];
-const dates = ["Any time", "Today", "Past week", "Past month"];
+export const dates = ["Any time", "Today", "Past week", "Past month"];
 export const blank = {
   q: "",
   quick: 0,

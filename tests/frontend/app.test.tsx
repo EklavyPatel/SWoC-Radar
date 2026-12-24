@@ -217,3 +217,22 @@ it("preselects a suggested skill without writing until the wizard is finished", 
   fireEvent.click(sheet.getByText("Show recommendations"));
   expect(restore().profile.skills).toEqual(["Python", "pandas", "NumPy"]);
 });
+
+it("shows newly matching results until acknowledged", async () => {
+  localStorage.setItem(
+    key,
+    JSON.stringify({
+      ...initial,
+      searches: [{ name: "My search", query: '{"q":"#128"}', seen: [] }],
+    }),
+  );
+  await app();
+  fireEvent.click(screen.getByRole("button", { name: "Saved searches" }));
+  const sheet = within(screen.getByRole("dialog"));
+  expect(sheet.getByText("1 new")).toBeTruthy();
+  fireEvent.click(sheet.getByText("Mark seen"));
+  expect(sheet.getByText("0 new")).toBeTruthy();
+  expect(restore().searches[0].seen).toEqual([100]);
+  fireEvent.click(sheet.getByLabelText("Delete My search"));
+  expect(restore().searches).toEqual([]);
+});

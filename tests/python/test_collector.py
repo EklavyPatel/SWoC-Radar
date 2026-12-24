@@ -7,7 +7,7 @@ import responses
 from collector.github_client import API, Client, Failure
 from collector.registry import normalize, registry, structured, Links
 from collector.storage import read, write, settings
-from collector.main import collect, publish, scan, inventory_item
+from collector.main import collect, publish, scan, inventory_item, project_stars
 
 AT = "2026-12-24T00:00:00Z"
 PREV = "2026-12-23T00:00:00Z"
@@ -35,6 +35,7 @@ URL = API + "/repos/demo/one"
 @pytest.fixture(autouse=True)
 def isolate(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("GITHUB_REPOSITORY", raising=False)
     monkeypatch.delenv("GITHUB_TOKEN", raising=False)
     monkeypatch.setattr("collector.github_client.time.sleep", lambda t: None)
     write("config/repositories.json", [PROJECT["url"], PROJECT["url"] + ".git/"])
@@ -275,3 +276,15 @@ def test_missing_directory_project_keeps_last_complete_timestamp(monkeypatch):
         assert collect(Client(), state, ARGS, AT)["coverage"]["lastComplete"] == PREV
         state["unavailable"] = []
         assert collect(Client(), state, ARGS, AT)["coverage"]["lastComplete"] == AT
+
+
+@responses.activate
+def test_star_count_optional(monkeypatch):
+    client = Client()
+    assert project_stars(client) is None and client.count == 0
+    repo = "EklavyPatel/SWoC-Radar"
+    monkeypatch.setenv("GITHUB_REPOSITORY", repo)
+    for value in (0, 42, -1, True):
+        responses.get(API + "/repos/" + repo, json={"full_name": repo, "stargazers_count": value})
+    responses.get(API + "/repos/" + repo, status=404)
+    assert [project_stars(client) for _ in range(5)] == [0, 42, None, None, None]

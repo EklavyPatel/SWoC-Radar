@@ -124,6 +124,19 @@ def candidates(items, at):
     return sorted(items, key=priority)
 
 
+def project_stars(client):
+    if os.getenv("GITHUB_REPOSITORY") != "EklavyPatel/SWoC-Radar":
+        return None
+    try:
+        repo, _ = client.get("/repos/EklavyPatel/SWoC-Radar")
+        count = repo.get("stargazers_count")
+        if type(count) is int and count >= 0 and repo.get("full_name") == "EklavyPatel/SWoC-Radar":
+            return count
+    except Failure:
+        pass
+    return None
+
+
 def collect(client, state, args, at):
     projects = registry(client, state, at, args)
     if not projects:
@@ -189,6 +202,7 @@ def collect(client, state, args, at):
     if not scanned and failed:
         raise Failure("no successful scans")
     by_id = {p["id"]: p for p in projects}
+    stars = project_stars(client)
     attempts = 0
     while (
         any(q for _, q in queues) and attempts < settings["candidates"] and client.count < client.budget
@@ -262,6 +276,8 @@ def collect(client, state, args, at):
         requests=client.count,
         remaining=client.remaining,
     )
+    if stars is not None:
+        coverage["stars"] = stars
     run_id = os.getenv("GITHUB_RUN_ID", "")
     event = os.getenv("GITHUB_EVENT_NAME")
     if (

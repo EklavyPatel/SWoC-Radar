@@ -132,6 +132,7 @@ export const schema = z
         })
         .optional(),
       requests: num,
+      stars: num.optional(),
     }),
   })
   .refine((d) => {
@@ -165,6 +166,17 @@ const local = z.object({
     str,
     z.object({ stage: str, note: str, title: str, url: github }),
   ),
+  searches: z
+    .array(
+      z.object({
+        name: str.min(1).max(64),
+        query: str.max(5000),
+        seen: z.array(num),
+      }),
+    )
+    .max(12)
+    .catch([]),
+  alertsRead: time.nullable().catch(null),
   seen: z.object({ at: time, ids: z.record(str, str) }).nullable(),
 });
 export type Local = z.infer<typeof local>;
@@ -180,6 +192,8 @@ export const initial: Local = {
   done: false,
   bookmarks: {},
   tracker: {},
+  searches: [],
+  alertsRead: null,
   seen: null,
 };
 export const demo = import.meta.env.MODE === "demo";

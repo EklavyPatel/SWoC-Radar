@@ -1,6 +1,7 @@
 import { Mark } from "./Radar";
 import {
   Bookmark,
+  GitCompareArrows,
   ArrowUpRight,
   MessageSquare,
   UserRound,
@@ -58,6 +59,9 @@ type Props = Row & {
   local: Local;
   update: (v: Partial<Local>) => void;
   compact?: boolean;
+  comparing?: boolean;
+  full?: boolean;
+  toggleCompare?: (id: number) => void;
   tracking?: boolean;
 };
 export function Badge({ i }: { i: Issue }) {
@@ -79,6 +83,9 @@ export const IssueCard = memo(function IssueCard({
   update,
   compact,
   tracking,
+  comparing,
+  full,
+  toggleCompare,
 }: Props) {
   const [detail, open] = useState("");
   const saved = !!local.bookmarks[i.id],
@@ -255,6 +262,26 @@ export const IssueCard = memo(function IssueCard({
             {rank.total}
             <small>/100</small>
           </button>
+          {toggleCompare && (
+            <button
+              className="vs"
+              aria-pressed={!!comparing}
+              disabled={full && !comparing}
+              title={
+                comparing
+                  ? "Remove from comparison"
+                  : full
+                    ? "Compare up to three issues"
+                    : "Add to comparison"
+              }
+              aria-label={
+                comparing ? "Remove from comparison" : "Add to comparison"
+              }
+              onClick={() => toggleCompare(i.id)}
+            >
+              <GitCompareArrows />
+            </button>
+          )}
           {save}
         </div>
       </div>
