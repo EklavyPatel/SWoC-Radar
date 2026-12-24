@@ -18,6 +18,18 @@ Choose your stack in Preferences or start with a suggested skill. The project ra
 
 Use `/` to search, `#128` for an exact issue number, `J` and `K` to move between issues, `Enter` to inspect one and `Esc` to close the drawer. Open Evidence coverage to check when the data was collected and see incomplete checks. Always check the source issue before starting.
 
+## Discovery tools
+
+| Action | How it works |
+| --- | --- |
+| Daily picks | See up to ten likely available issues, one per repository. Picks prioritize your matches, then activity on the snapshot day and score. |
+| Searches | Filter Discover, open Searches and name the current search. Review new matches and mark them seen when ready. Store up to 12 searches in the current browser. |
+| Alerts | The bell lists assignment removals detected within seven days. It updates on a fresh page load. No notification permission or background service is needed. |
+| Compare | Select the comparison icon beside the bookmark on two or three cards. Review fit, difficulty, competition and source evidence [side by side](submission/screenshots/live/comparison.png). Swipe on a phone to see a third column. Selection lasts for this tab session until reload. |
+| Share | Copy a link that includes the query, sort order and filters. Check the search text before sharing. Scores, skill preferences, notes and saved issue IDs stay private. Results depend on the recipient’s profile, bookmarks and snapshot. |
+| Command palette | Press Ctrl+K or ⌘K or tap the terminal icon. Type a command and use arrow keys and Enter to select it. Escape closes the palette. |
+| Star on GitHub | Opens the repository for a voluntary star. The count is sampled at collection time and hidden if unavailable. |
+
 ## Start locally
 
 Use Ubuntu 24.04 or newer with Python 3.12+ and Node 22.12+. Run commands from this directory. If Node is missing, install a recent Node 22 LTS release using your preferred version manager. With nvm installed, run the following.

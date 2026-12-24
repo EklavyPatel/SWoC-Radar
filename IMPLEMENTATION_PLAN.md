@@ -33,3 +33,8 @@ The current capture wastes wide monitor space beyond 1240 px and buries project 
 ## Challenge submission updates
 - [x] Remove the project license and add the requested copyright notice.
 - [x] Verify the Star link on the live desktop and mobile site.
+
+## Discovery tools
+- [x] Add saved filter searches with unread results, a personalized daily shortlist and in-app unassignment alerts.
+- [x] Add issue comparison, safe share links, command palette and collector-sourced star count.
+- [x] Test local persistence and shared filters, run CI and check the deployed website. No PWA or mobile app.

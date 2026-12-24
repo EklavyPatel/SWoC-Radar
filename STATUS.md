@@ -2,6 +2,14 @@
 
 Updated 24 December 2026. [Production](https://eklavypatel.github.io/SWoC-Radar/) runs on GitHub Pages. The user approved publication of the site and source in EklavyPatel/SWoC-Radar. No issues were claimed, comments sent or challenge forms submitted.
 
+## Discovery tools
+
+- [Refresh](https://github.com/EklavyPatel/SWoC-Radar/actions/runs/51549099594) scanned 175 active repositories, used 1,450 requests and published 4,614 issues, including 3,513 complete checks and 1,101 pending. [Deployment](https://github.com/EklavyPatel/SWoC-Radar/actions/runs/51550856788) verified at six widths. The site displayed one star, ten daily picks, three comparison columns and working keyboard focus. A saved Python search survived reload and its shared URL restored the filters on a 375px phone viewport.
+
+- Saved searches compare current matches with locally acknowledged IDs. The bell uses public unassignment timestamps and a browser-local read cutoff. Both update when the site loads a snapshot.
+- Daily picks use the snapshot day, local preferences and fresh evidence. Compare up to three cards within a tab. Ctrl+K or ⌘K opens the command palette. Share links carry validated filters only.
+- CI includes a phone journey for search persistence, deep links, alerts, picks and comparison. Manual browser checks also covered blocked clipboard access and an invalid query.
+
 ## Production checks
 
 - The project is a personal Season 7 Codex Onboarding Challenge submission. The owner requested removal of the project license from the current version. Earlier commits remain unchanged.
@@ -17,8 +25,8 @@ Updated 24 December 2026. [Production](https://eklavypatel.github.io/SWoC-Radar/
 
 | Check | Result |
 | --- | --- |
-| [CI](https://github.com/EklavyPatel/SWoC-Radar/actions/runs/51539014152) | 101 pytest, 12 Vitest and 7 browser tests passed. Ruff, ESLint, strict TypeScript and production and demo builds passed. |
-| Performance | The 5,000-issue fixture took 76 ms for validation and ranking in that CI run. This excludes downloads and browser rendering. |
+| [CI](https://github.com/EklavyPatel/SWoC-Radar/actions/runs/51549099637) | 102 pytest, 16 Vitest and 8 browser tests passed. Ruff, ESLint, strict TypeScript and production and demo builds passed. |
+| Performance | The 5,000-issue fixture took 95 ms for validation and ranking in that CI run. This excludes downloads and browser rendering. |
 | Browser | Chromium checked 320, 375, 390, 768, 1024 and 1440 px on the deployed site. No horizontal overflow, failing responses or console errors observed. Tested Python and pandas preferences, evidence, saving and project navigation. |
 | Recovery | Local browser tests covered an invalid manifest, loading, denied storage, empty results, keyboard focus, reduced motion and a reload with a saved issue and private tracker note. |
 | Environment | Shell DNS and browser launches were restricted. The connected browser exercised local built assets and production. GitHub Actions ran the full connected collector and native Playwright suite. |

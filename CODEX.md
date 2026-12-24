@@ -21,5 +21,9 @@ Keep development local. No publication, remote writes, messages, claims, telemet
 - src/Radar.tsx owns the skyline, project ranking and coverage. src/Filters.tsx owns the filters. Keep the feed usable at 320px, collapse both side tools on tablets and verify the three-column view at 1440px. Keep keyboard focus visible and respect reduced motion.
 - Keep the score formula in docs/scoring.md aligned with src/score.ts. Update ruleVersion in collector/main.py when cached classifications need migration. Review coverage.unavailable separately from coverage.failed.
 
+## Discovery tools
+
+Use src/discovery.ts for shared filters, matching, unassignment eligibility and daily picks. Keep query serialization restricted to filters. src/Tools.tsx owns the toolbar, command palette, alerts, saved search inbox and comparison table. Preserve existing local profiles when migrating storage. The optional coverage.stars field comes from a budgeted public API read in collector/main.py. No browser token or background notification worker is used.
+
 ## Quick verification
 Run python -m pytest, ruff check collector tests/python, npm run check, npm test and npm run build:demo. Run npm run e2e after installing Chromium. For a production smoke build set PAGES_BASE to match the Vite --base argument. Never enable deployment while testing locally. The generated dist-local/SWoC-Radar.html file is a frozen preview, not source. Rebuild it with npm run offline.
