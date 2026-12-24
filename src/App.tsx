@@ -25,6 +25,7 @@ import {
   AlertCircle,
   WandSparkles,
   FolderGit2,
+  Github,
   Bookmark,
   Columns3,
   Info,
@@ -607,7 +608,13 @@ export default function App() {
             </div>
           )}
 
-          <div className="row">
+          <div
+            className={
+              !page && flags.enableProfilePersonalization
+                ? "row discoverySearch"
+                : "row"
+            }
+          >
             <SearchBox
               q={f.q}
               set={(q) => filter({ q })}
@@ -618,6 +625,15 @@ export default function App() {
                 <Filter /> Filters
               </button>
             )}
+            {!page && flags.enableProfilePersonalization && (
+              <button
+                className="primary profileShortcut"
+                aria-haspopup="dialog"
+                onClick={() => show("profile")}
+              >
+                <Github aria-hidden="true" /> Personalize with GitHub
+              </button>
+            )}
           </div>
           {!page && data && (
             <ToolBar inbox={inbox} show={show} count={compare.length} />
@@ -625,7 +641,10 @@ export default function App() {
           {!page && !local.done && (
             <div className="mobileStart">
               <button onClick={() => show("prefs")}>
-                <WandSparkles /> Personalize your feed
+                <WandSparkles />{" "}
+                {flags.enableProfilePersonalization
+                  ? "Choose skills manually"
+                  : "Personalize your feed"}
               </button>
               <button
                 aria-label="Dismiss onboarding"

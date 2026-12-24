@@ -257,3 +257,14 @@ it("supports the legacy workspace and preserves typing shortcuts", async () => {
     Object.assign(flags, enabled);
   }
 });
+
+it("opens GitHub personalization directly from Discover without sending a request", async () => {
+  localStorage.setItem(key, JSON.stringify({ ...initial, done: true }));
+  await app();
+  const calls = vi.mocked(fetch).mock.calls.length;
+  fireEvent.click(
+    screen.getByRole("button", { name: "Personalize with GitHub" }),
+  );
+  expect(await screen.findByLabelText("GitHub username")).toBeTruthy();
+  expect(fetch).toHaveBeenCalledTimes(calls);
+});

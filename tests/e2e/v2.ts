@@ -146,8 +146,15 @@ export async function journeys(page: Page, width: number, capture = false) {
   await dialog.getByText("Availability evidence").waitFor();
   await esc();
   await inside("Skip guide");
-  await click("Preferences");
-  await inside("Personalize with GitHub");
+  const shortcut = button("Personalize with GitHub");
+  const bounds = await shortcut.boundingBox();
+  assert(
+    bounds &&
+      bounds.y >= 0 &&
+      bounds.y + bounds.height <= (page.viewportSize()?.height ?? 0),
+    "Home shortcut visible without scrolling",
+  );
+  await shortcut.click();
   await page.getByLabel("GitHub username").fill("@tester");
   await inside("Analyze profile");
   await inside("Python");
