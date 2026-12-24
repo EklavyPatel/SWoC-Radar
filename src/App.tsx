@@ -1,8 +1,22 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Filters, ActiveFilters, blank, inRange, sorts } from "./Filters";
+import { Skyline, Overview, Sidebar, ProjectRadar } from "./Radar";
+import {
+  useDeferredValue,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import { useLocation } from "react-router-dom";
 import {
   Radar,
   Compass,
+  Github,
+  X,
+  Activity,
+  AlertCircle,
+  WandSparkles,
   FolderGit2,
   Bookmark,
   Columns3,
@@ -28,6 +42,7 @@ import {
 } from "lucide-react";
 import {
   restore,
+  aliases,
   initial,
   load,
   demo,
@@ -37,16 +52,13 @@ import {
   ago,
   changes,
   statuses,
-  levels,
-  interests,
   tech,
-  label,
   type Data,
   type Local,
 } from "./data";
 import { score, types } from "./score";
-import { IssueCard, icons } from "./issue";
-import { Preferences, Sheet, Select, toggle } from "./controls";
+import { IssueCard } from "./issue";
+import { Preferences, Sheet, Select } from "./controls";
 
 const nav = ["Discover", "Projects", "Saved", "Tracker", "About"],
   symbols = [Compass, FolderGit2, Bookmark, Columns3, Info];
@@ -68,35 +80,6 @@ const glyphs = [
   UserRoundMinus,
   Bookmark,
 ];
-const sorts = [
-  "Best match",
-  "Newest first",
-  "Recently updated",
-  "Lowest competition",
-  "Recently verified",
-];
-const dates = ["Any time", "Today", "Past week", "Past month"];
-const blank = {
-  q: "",
-  quick: 0,
-  sort: sorts[0],
-  level: [] as string[],
-  status: [] as string[],
-  skill: "All technologies",
-  repo: "All repositories",
-  kind: "All types",
-  created: dates[0],
-  updated: dates[0],
-  mine: false,
-  swoc: false,
-  clear: false,
-  removed: false,
-  complete: false,
-  min: 0,
-};
-function inRange(t: string, d: string) {
-  return !dates.indexOf(d) || days(t) < [0, 1, 7, 30][dates.indexOf(d)];
-}
 function SearchBox({
   q,
   set,
@@ -116,52 +99,8 @@ function SearchBox({
         placeholder={placeholder}
         onChange={(e) => set(e.target.value)}
       />
+      <kbd>/</kbd>
     </div>
-  );
-}
-function RadarArt() {
-  return (
-    <svg className="scope" viewBox="0 0 420 190" aria-hidden>
-      <defs>
-        <pattern id="dots" width="13" height="13" patternUnits="userSpaceOnUse">
-          <circle cx="1" cy="1" r="1" fill="currentColor" opacity=".32" />
-        </pattern>
-        <linearGradient id="beam">
-          <stop stopColor="currentColor" stopOpacity=".02" />
-          <stop offset="1" stopColor="currentColor" stopOpacity=".28" />
-        </linearGradient>
-      </defs>
-      <rect width="420" height="190" fill="url(#dots)" />
-      <g transform="translate(227 128)" fill="none" stroke="currentColor">
-        {[34, 65, 98, 132, 168].map((n) => (
-          <circle key={n} r={n} opacity=".28" />
-        ))}
-        <circle r="114" strokeDasharray="1 6" strokeWidth="4" opacity=".3" />
-        <path
-          d="M-212 0H212M0-150V110M-130 -130L120 120M-100 100L140 -140"
-          opacity=".18"
-        />
-        <path
-          d="M0 0L18 -131A132 132 0 0 1 112 -70Z"
-          stroke="none"
-          fill="url(#beam)"
-        />
-        <path d="M0 0L112 -70" strokeWidth="1.4" />
-        {[
-          [0, 0],
-          [70, -44],
-          [-60, -24],
-          [95, 22],
-          [-85, 49],
-          [24, -94],
-        ].map(([x, y]) => (
-          <g key={x}>
-            <circle cx={x} cy={y} r="8" opacity=".2" fill="currentColor" />
-            <circle cx={x} cy={y} r="3.3" fill="currentColor" />
-          </g>
-        ))}
-      </g>
-    </svg>
   );
 }
 export default function App() {
@@ -180,10 +119,54 @@ export default function App() {
     nav.findIndex((s) => "/" + s.toLowerCase() === pathname),
   );
   const profile = local.profile;
+  const [suggestion, setSuggestion] = useState("");
+  useEffect(() => {
+    if (modal !== "prefs") setSuggestion("");
+  }, [modal]);
+  useEffect(() => {
+    function shortcuts(e: KeyboardEvent) {
+      if (
+        e.metaKey ||
+        e.altKey ||
+        e.ctrlKey ||
+        document.querySelector("dialog[open]") ||
+        (e.target instanceof HTMLElement &&
+          e.target.matches("input,select,textarea,[contenteditable]"))
+      )
+        return;
+      if (e.key === "/") {
+        const search =
+          document.querySelector<HTMLInputElement>(".search input");
+        if (search) {
+          e.preventDefault();
+          search.focus();
+          search.select();
+        }
+      }
+      if (e.key === "j" || e.key === "k") {
+        const titles = Array.from(
+          document.querySelectorAll<HTMLButtonElement>("article .title"),
+        );
+        const index = titles.findIndex((t) => t === document.activeElement);
+        const next =
+          index < 0
+            ? 0
+            : Math.min(
+                titles.length - 1,
+                Math.max(0, index + (e.key === "j" ? 1 : -1)),
+              );
+        titles[next]?.focus({ preventScroll: true });
+        titles[next]?.scrollIntoView?.({ block: "center" });
+      }
+    }
+    window.addEventListener("keydown", shortcuts);
+    return () => window.removeEventListener("keydown", shortcuts);
+  }, []);
   const [baseline, baselineSet] = useState(local.seen);
-  function update(p: Partial<Local>) {
-    setLocal((old) => ({ ...old, ...p }));
-  }
+  const update = useCallback(
+    (p: Partial<Local>) => setLocal((old) => ({ ...old, ...p })),
+    [],
+  );
   function filter(p: Partial<typeof blank>) {
     set((old) => ({ ...old, ...p }));
     more(20);
@@ -232,6 +215,7 @@ export default function App() {
       data?.issues.map((raw) => {
         const i = safe(raw, data.hours),
           p = projects.get(i.repo)!;
+        const categories = types(i);
         const text = [
           i.title,
           i.description,
@@ -241,7 +225,7 @@ export default function App() {
           ...p.stack,
           ...i.labels,
           ...i.skills,
-          ...types(i),
+          ...categories,
           "#" + i.number,
         ]
           .join(" ")
@@ -250,209 +234,145 @@ export default function App() {
           i,
           p,
           text,
-          rank: score(i, p, profile),
+          categories,
+          rank: score(i, p, profile, categories),
           change: changes(i, baseline),
         };
       }) || []
     );
     // Time-sensitive evidence and freshness are recomputed every minute.
   }, [data, profile, baseline, tick]);
-  const q = f.q.trim().toLowerCase();
-  const results = useMemo(
-    () =>
-      rows
-        .filter(({ i, p, rank, text }) => {
-          if (!text.includes(q)) return false;
-          if (page === 2) return !!local.bookmarks[i.id];
-          if (page === 3) return !!local.tracker[i.id];
-          const removed = !!i.unassigned && days(i.unassigned) < 7;
-          if (
-            ![
-              true,
-              i.difficulty === "Beginner",
-              i.status === "LIKELY_AVAILABLE",
-              days(i.created) < 1,
-              types(i).includes("Documentation"),
-              removed,
-              !!local.bookmarks[i.id],
-            ][f.quick]
-          )
-            return false;
-          if (
-            f.status.length
-              ? !f.status.includes(i.status)
-              : f.quick !== 6 &&
-                !statuses.slice(0, 2).includes(i.status) &&
-                !(profile.uncertain && i.status === "UNKNOWN")
-          )
-            return false;
-          return (
-            (!f.level.length || f.level.includes(i.difficulty)) &&
-            (!f.mine ||
-              [...i.skills, ...p.skills].some((s) =>
-                profile.skills.includes(s),
-              )) &&
-            (!f.swoc || (!!i.program.length && !i.excluded)) &&
-            (!f.clear || i.competition === 0) &&
-            (!f.removed || removed) &&
-            (!f.complete || i.complete) &&
-            rank.total >= f.min &&
-            (!f.repo.startsWith("All ") ? f.repo === p.full : true) &&
-            (f.skill === blank.skill ||
-              [...p.skills, ...i.skills].includes(f.skill)) &&
-            (f.kind === blank.kind || types(i).includes(f.kind)) &&
-            inRange(i.created, f.created) &&
-            inRange(i.updated, f.updated)
-          );
-        })
-        .sort((a, b) => {
-          const order = [
-            b.rank.total - a.rank.total,
-            b.i.created.localeCompare(a.i.created),
-            b.i.updated.localeCompare(a.i.updated),
-            (a.i.competition ?? 1e6) - (b.i.competition ?? 1e6),
-            (b.i.verified || "").localeCompare(a.i.verified || ""),
-          ];
-          return (
-            order[sorts.indexOf(f.sort)] ||
-            b.i.activity.localeCompare(a.i.activity) ||
-            Number(b.i.complete) - Number(a.i.complete) ||
-            a.i.id - b.i.id
-          );
-        }),
-    [rows, q, page, f, local.bookmarks, local.tracker, profile],
-  );
-  const checked = rows.filter((r) => r.i.complete).length;
+  const deferred = useDeferredValue(f);
+  const q = deferred.q.trim().toLowerCase();
+  const querySkill = aliases.get(q);
+  const grouped = useMemo(() => {
+    const ids = new Set<string>();
+    const projects = new Map<number, typeof rows>();
+    const counts = new Map<string, number>();
+    for (const r of rows) {
+      const group = projects.get(r.p.id) || [];
+      ids.add(String(r.i.id));
+      group.push(r);
+      projects.set(r.p.id, group);
+      for (const key of [r.i.status, r.i.difficulty])
+        counts.set(key, (counts.get(key) || 0) + 1);
+    }
+    return { projects, counts, ids };
+  }, [rows]);
+  const checked = rows.reduce((n, r) => n + Number(r.i.complete), 0);
+  const pick = (repo: string) => {
+    filter({ ...blank, repo, status: ["LIKELY_AVAILABLE"], quick: 2 });
+    show("");
+    window.scrollTo(0, 0);
+  };
+  const projectRadar = <ProjectRadar rows={rows} onPick={pick} />;
+
+  const results = useMemo(() => {
+    const f = deferred;
+    if (page === 1 || page === 4) return [];
+    return rows
+      .filter(({ i, p, rank, text, categories }) => {
+        if (
+          querySkill
+            ? !i.skills.includes(querySkill) && !p.skills.includes(querySkill)
+            : /^#\d+$/.test(q)
+              ? i.number !== Number(q.slice(1))
+              : !text.includes(q)
+        )
+          return false;
+        if (page === 2) return !!local.bookmarks[i.id];
+        if (page === 3) return !!local.tracker[i.id];
+        const removed = !!i.unassigned && days(i.unassigned) < 7;
+        if (
+          ![
+            true,
+            i.difficulty === "Beginner",
+            i.status === "LIKELY_AVAILABLE",
+            days(i.created) < 1,
+            categories.includes("Documentation"),
+            removed,
+            !!local.bookmarks[i.id],
+          ][f.quick]
+        )
+          return false;
+        if (
+          f.status.length
+            ? !f.status.includes(i.status)
+            : f.quick !== 6 &&
+              !statuses.slice(0, 2).includes(i.status) &&
+              !(profile.uncertain && i.status === "UNKNOWN")
+        )
+          return false;
+        return (
+          (!f.level.length || f.level.includes(i.difficulty)) &&
+          (!f.mine ||
+            [...i.skills, ...p.skills].some((s) =>
+              profile.skills.includes(s),
+            )) &&
+          (!f.swoc || (!!i.program.length && !i.excluded)) &&
+          (!f.clear || i.competition === 0) &&
+          (!f.removed || removed) &&
+          (!f.complete || i.complete) &&
+          rank.total >= f.min &&
+          (!f.repo.startsWith("All ") ? f.repo === p.full : true) &&
+          (f.skill === blank.skill ||
+            [...p.skills, ...i.skills].includes(f.skill)) &&
+          (f.kind === blank.kind || categories.includes(f.kind)) &&
+          inRange(i.created, f.created) &&
+          inRange(i.updated, f.updated)
+        );
+      })
+      .sort((a, b) => {
+        let difference = b.rank.total - a.rank.total;
+        switch (f.sort) {
+          case sorts[1]:
+            difference = b.i.created.localeCompare(a.i.created);
+            break;
+          case sorts[2]:
+            difference = b.i.updated.localeCompare(a.i.updated);
+            break;
+          case sorts[3]:
+            difference = (a.i.competition ?? 1e6) - (b.i.competition ?? 1e6);
+            break;
+          case sorts[4]:
+            difference = (b.i.verified || "").localeCompare(a.i.verified || "");
+            break;
+        }
+        return (
+          difference ||
+          b.i.activity.localeCompare(a.i.activity) ||
+          Number(b.i.complete) - Number(a.i.complete) ||
+          a.i.id - b.i.id
+        );
+      });
+  }, [
+    rows,
+    q,
+    querySkill,
+    page,
+    deferred,
+    page === 2 || deferred.quick === 6 ? local.bookmarks : null,
+    page === 3 ? local.tracker : null,
+    profile,
+  ]);
+
   const coverage = data
     ? { ...data.coverage, checked, pending: rows.length - checked }
     : undefined;
+  const repoNames = useMemo(
+    () => data?.repos.map((p) => p.full).sort() || [],
+    [data],
+  );
   const filters = (
-    <>
-      <div className="row spread">
-        <h2>
-          <Filter />
-          Filters
-        </h2>
-        <button className="mint" onClick={() => filter(blank)}>
-          Clear filters
-        </button>
-      </div>
-      <section>
-        <h3>
-          My skills <button onClick={() => show("prefs")}>Edit</button>
-        </h3>
-        {profile.skills.length ? (
-          <>
-            <div className="row wrap tags">
-              {profile.skills.map((s) => (
-                <span key={s}>{s}</span>
-              ))}
-            </div>
-            <label>
-              <input
-                type="checkbox"
-                checked={f.mine}
-                onChange={() => filter({ mine: !f.mine })}
-              />
-              Only matching skills
-            </label>
-          </>
-        ) : (
-          <button className="dashed" onClick={() => show("prefs")}>
-            + Select your skills
-          </button>
-        )}
-      </section>
-      <section>
-        <h3>Difficulty</h3>
-        {levels.map((x) => (
-          <label key={x}>
-            <input
-              type="checkbox"
-              checked={f.level.includes(x)}
-              onChange={() => filter({ level: toggle(f.level, x) })}
-            />
-            {x}
-          </label>
-        ))}
-      </section>
-      <section>
-        <h3>Availability</h3>
-        {statuses.map((x, k) => {
-          const Icon = icons[k];
-          return (
-            <label key={x}>
-              <input
-                type="checkbox"
-                checked={f.status.includes(x)}
-                onChange={() => filter({ status: toggle(f.status, x) })}
-              />
-              <Icon className={"s" + k} />
-              {label(x)}
-            </label>
-          );
-        })}
-        <button
-          className="mint"
-          onClick={() =>
-            filter({ status: f.status.length ? [] : [...statuses] })
-          }
-        >
-          {f.status.length ? "Use defaults" : "Include all statuses"}
-        </button>
-      </section>
-      <section>
-        {(
-          [
-            ["skill", "Technology", [blank.skill, ...tech]],
-            [
-              "repo",
-              "Repository",
-              [blank.repo, ...(data?.repos.map((p) => p.full).sort() || [])],
-            ],
-            ["kind", "Issue type", [blank.kind, ...interests]],
-            ["created", "Created", dates],
-            ["updated", "Updated", dates],
-          ] as const
-        ).map(([k, n, opts]) => (
-          <div key={k}>
-            <h3>{n}</h3>
-            <Select
-              name={n}
-              options={[...opts]}
-              value={f[k]}
-              set={(s) => filter({ [k]: s })}
-            />
-          </div>
-        ))}
-      </section>
-      <section>
-        {(
-          [
-            ["swoc", "SWoC-labelled only"],
-            ["clear", "No detected interest"],
-            ["removed", "Newly unassigned"],
-            ["complete", "Complete evidence only"],
-          ] as const
-        ).map(([k, n]) => (
-          <label key={k}>
-            <input
-              type="checkbox"
-              checked={f[k]}
-              onChange={() => filter({ [k]: !f[k] })}
-            />
-            {n}
-          </label>
-        ))}
-        <h3>Minimum match · {f.min}</h3>
-        <input
-          aria-label="Minimum match"
-          type="range"
-          value={f.min}
-          onChange={(e) => filter({ min: +e.target.value })}
-        />
-      </section>
-    </>
+    <Filters
+      f={f}
+      filter={filter}
+      profile={profile}
+      show={show}
+      setSuggestion={setSuggestion}
+      repos={repoNames}
+      counts={grouped.counts}
+    />
   );
   const projects = data?.repos.filter(
     (p) =>
@@ -465,7 +385,7 @@ export default function App() {
   const updates = rows.filter((r) => r.change);
   const missing = Object.entries(
     page === 3 ? local.tracker : local.bookmarks,
-  ).filter(([id]) => !rows.some((r) => String(r.i.id) === id));
+  ).filter(([id]) => !grouped.ids.has(id));
   const exportData =
     "data:application/json;charset=utf-8," +
     encodeURIComponent(JSON.stringify(local.bookmarks, null, 2));
@@ -521,7 +441,7 @@ export default function App() {
         </div>
         <div className="projects">
           {projects?.slice(0, limit).map((p) => {
-            const issues = rows.filter((r) => r.p.id === p.id);
+            const issues = grouped.projects.get(p.id) || [];
             return (
               <div key={p.id} className="panel">
                 <h2>{p.project}</h2>
@@ -568,13 +488,55 @@ export default function App() {
   else
     body = (
       <div className={page === 0 ? "workspace" : ""}>
-        {!page && <aside>{filters}</aside>}
-        <div className="min-w-0">
+        {!page && <aside className="left">{filters}</aside>}
+        <div className="min-w-0 feed">
+          {!page && (
+            <div className="mast">
+              <Skyline />
+              <div className="intro">
+                <div className="season">
+                  <span />
+                  SWoC · Season 7
+                </div>
+                <h1>Find your next contribution.</h1>
+                {data && (
+                  <div className="row metrics wrap">
+                    <span>
+                      <FolderGit2 />
+                      {data.repos.length} repos
+                    </span>
+                    <span>
+                      <CircleDot />
+                      {rows.length.toLocaleString("en-US")} issues
+                    </span>
+                    <span className="mint">
+                      <CheckCircle2 />
+                      {grouped.counts.get("LIKELY_AVAILABLE") || 0} likely
+                      available
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+          {!page && data && (
+            <div className="miniTools row spread">
+              <button className="refresh" onClick={() => show("coverage")}>
+                <Clock3 />
+                Updated {ago(data.at)} · {checked}/{rows.length} checked
+              </button>
+              <button onClick={() => show("radar")}>
+                <Radar />
+                Radar
+              </button>
+            </div>
+          )}
+
           <div className="row">
             <SearchBox
               q={f.q}
               set={(q) => filter({ q })}
-              placeholder="Search issues, repos, skills…"
+              placeholder="Search issues or #number…"
             />
             {!page && (
               <button className="mobileFilter" onClick={() => show("filter")}>
@@ -582,6 +544,19 @@ export default function App() {
               </button>
             )}
           </div>
+          {!page && !local.done && (
+            <div className="mobileStart">
+              <button onClick={() => show("prefs")}>
+                <WandSparkles /> Personalize your feed
+              </button>
+              <button
+                aria-label="Dismiss onboarding"
+                onClick={() => update({ done: true })}
+              >
+                <X />
+              </button>
+            </div>
+          )}
           {!page && (
             <div className="quick row">
               {quick.map((s, k) => {
@@ -589,6 +564,8 @@ export default function App() {
                 return (
                   <button
                     key={s}
+                    title={s}
+                    aria-label={s}
                     aria-pressed={f.quick === k}
                     onClick={() =>
                       filter({
@@ -604,7 +581,17 @@ export default function App() {
                     }
                   >
                     <Icon />
-                    {s}
+                    {
+                      [
+                        "Best matches",
+                        "Beginner",
+                        "Likely available",
+                        "Today",
+                        "Docs",
+                        "Newly unassigned",
+                        "Saved",
+                      ][k]
+                    }
                   </button>
                 );
               })}
@@ -639,9 +626,11 @@ export default function App() {
               <div className="panel my-3" key={id}>
                 <a href={r.url}>{r.title}</a>
                 <p>
-                  {data?.closed[id]
-                    ? "Confirmed closed"
-                    : "Missing from this inventory. Check GitHub."}
+                  {!data
+                    ? "Inventory unavailable. Open the saved link to check its status."
+                    : data?.closed[id]
+                      ? "Confirmed closed"
+                      : "Missing from this inventory. Check GitHub."}
                 </p>
                 {local.tracker[id]?.note}
                 <button
@@ -658,8 +647,11 @@ export default function App() {
                 </button>
               </div>
             ))}
+          {!page && <ActiveFilters f={f} filter={filter} />}
           <div className="row spread listHead">
-            <strong>{results.length} issues</strong>
+            <strong aria-live="polite">
+              {results.length.toLocaleString("en-US")} issues
+            </strong>
             <div className="row">
               <Select
                 name="Sort"
@@ -726,7 +718,25 @@ export default function App() {
               )}
             </div>
           )}
+          {results.length > limit && (
+            <button className="primary more" onClick={() => more(limit + 20)}>
+              Show more
+            </button>
+          )}
         </div>
+        {!page && (
+          <div className="right">
+            {projectRadar}
+            {data && (
+              <Overview
+                data={data}
+                checked={checked}
+                onOpen={() => show("coverage")}
+              />
+            )}
+            <Sidebar local={local} />
+          </div>
+        )}
       </div>
     );
   return (
@@ -735,7 +745,9 @@ export default function App() {
         <div className="container row spread">
           <a href="#/" className="brand row">
             <Radar />
-            SWoC Radar
+            <span>
+              SWoC <em>Radar</em>
+            </span>
           </a>
           <nav className="row">
             {nav.map((n, k) => {
@@ -753,6 +765,15 @@ export default function App() {
             })}
           </nav>
           <div className="row">
+            <a
+              className="sourceCode"
+              aria-label="Source on GitHub"
+              href="https://github.com/EklavyPatel/SWoC-Radar"
+              target="_blank"
+              rel="noreferrer"
+            >
+              <Github />
+            </a>
             <button
               aria-label="Switch theme"
               onClick={() => update({ light: !local.light })}
@@ -775,40 +796,10 @@ export default function App() {
         {storage && (
           <p>Browser storage unavailable. Changes may not persist.</p>
         )}
-        <div className="hero">
-          {!page && <RadarArt />}
-          <h1>{page ? nav[page] : "Find your next contribution."}</h1>
-          {data && coverage && (
-            <>
-              <div className="row wrap metrics">
-                <span>
-                  <FolderGit2 />
-                  {data.repos.length} repositories
-                </span>
-                <span>
-                  <CircleDot />
-                  {rows.length} issues
-                </span>
-                <span className="mint">
-                  <CheckCircle2 />
-                  {
-                    rows.filter((r) => r.i.status === "LIKELY_AVAILABLE").length
-                  }{" "}
-                  likely available
-                </span>
-              </div>
-              <button className="refresh" onClick={() => show("coverage")}>
-                <Clock3 />
-                Updated {ago(data.at)} · {coverage.checked}/{rows.length} deeply
-                checked · Coverage ↗
-              </button>
-            </>
-          )}
-        </div>
-        {coverage?.warning && (
-          <button className="notice" onClick={() => show("coverage")}>
-            {coverage.warning}
-          </button>
+        {page !== 0 && (
+          <div className="hero">
+            <h1>{nav[page]}</h1>
+          </div>
         )}
         {data && days(data.at) * 24 >= data.hours && (
           <p className="notice">
@@ -816,21 +807,38 @@ export default function App() {
           </p>
         )}
         {error && (
-          <p className="notice">
-            Snapshot unavailable or invalid.{" "}
+          <div className="errorBox">
+            <AlertCircle />
+            <div>
+              <strong>Snapshot unavailable or invalid.</strong>
+              <p>
+                {navigator.onLine === false
+                  ? "You’re offline. Reconnect to load fresh issues."
+                  : "The published index couldn’t be verified. Try again in a moment."}{" "}
+                Saved references and notes are still on this device.
+              </p>
+            </div>
             <button onClick={() => location.reload()}>
               <RotateCcw />
               Retry
             </button>
-          </p>
+          </div>
         )}
-        {!data && !error ? <p role="status">Loading snapshot…</p> : body}
-        {(page === 1 ? projects?.length || 0 : results.length) > limit &&
-          page !== 4 && (
-            <button className="primary my-4" onClick={() => more(limit + 20)}>
-              Show more
-            </button>
-          )}
+        {!data && !error ? (
+          <div className="loading" role="status">
+            <Radar />
+            Loading snapshot…
+            <div />
+            <div />
+          </div>
+        ) : (
+          body
+        )}
+        {page === 1 && (projects?.length || 0) > limit && (
+          <button className="primary my-4" onClick={() => more(limit + 20)}>
+            Show more
+          </button>
+        )}
       </main>
       <footer className="container">
         Independent community tool for SWoC contributors. Availability is
@@ -839,7 +847,7 @@ export default function App() {
       </footer>
       {modal === "prefs" && (
         <Preferences
-          profile={profile}
+          profile={suggestion ? { ...profile, skills: [suggestion] } : profile}
           close={() => {
             show("");
             update({ done: true });
@@ -878,18 +886,73 @@ export default function App() {
           ))}
         </Sheet>
       )}
+      {modal === "radar" && (
+        <Sheet title="Explore" close={() => show("")}>
+          {projectRadar}
+        </Sheet>
+      )}
       {modal === "coverage" && data && coverage && (
         <Sheet title="Collection coverage" close={() => show("")}>
-          <p>{coverage.warning}</p>
+          <h3>
+            <Activity />
+            Latest collection
+          </h3>
+          {coverage.run && (
+            <p>
+              <a
+                href={
+                  "https://github.com/EklavyPatel/SWoC-Radar/actions/runs/" +
+                  coverage.run.id
+                }
+                target="_blank"
+                rel="noreferrer"
+              >
+                {
+                  {
+                    push: "Source update",
+                    schedule: "Scheduled refresh",
+                    workflow_dispatch: "Manual refresh",
+                  }[coverage.run.event]
+                }{" "}
+                · View run <ArrowUpRight />
+              </a>
+            </p>
+          )}
+          {coverage.warning && <p>{coverage.warning}</p>}
+          {!!coverage.unavailable?.length && (
+            <p>
+              GitHub returned 404 for {coverage.unavailable.join(", ")}. The
+              collector will retry on the next directory refresh.
+            </p>
+          )}
+          {!!coverage.failed.length && (
+            <p>
+              These projects could not be scanned. Their previous issues are
+              marked stale and will be retried on the next run.
+            </p>
+          )}
+          <p>
+            Only fully checked issues can be marked likely available. The
+            collector works through pending issues in batches.
+          </p>
           <p>
             Scanned {coverage.scanned} of {coverage.discovered} discovered
             projects. Indexed {coverage.indexed} issues. Checked{" "}
             {coverage.checked} deeply. Awaiting analysis · {coverage.pending}.
           </p>
           <p>
-            Failed repositories ·{" "}
+            Failed inventory scans ·{" "}
             {coverage.failed.join(", ") || "None recorded"}
           </p>
+          {data.repos.some((p) => !p.active) && (
+            <p>
+              Inactive or issues disabled ·{" "}
+              {data.repos
+                .filter((p) => !p.active)
+                .map((p) => p.full)
+                .join(", ")}
+            </p>
+          )}
           <p>Refreshed {new Date(data.at).toLocaleString()}</p>
           <p>
             Last complete collection ·{" "}

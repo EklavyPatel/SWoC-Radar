@@ -52,6 +52,12 @@ export const stages = [
   "Dropped",
 ];
 export const tech = Object.keys(dictionary);
+export const aliases = new Map(
+  Object.entries(dictionary).flatMap(([name, aliases]) =>
+    [name, ...aliases].map((x) => [x.toLowerCase(), name] as const),
+  ),
+);
+
 export const label = (s: string) =>
   s[0] +
   s.slice(1).toLowerCase().replaceAll("_", " ").replace("open pr", "open PR");
@@ -118,6 +124,13 @@ export const schema = z
       failed: list,
       lastComplete: time.nullable(),
       warning: str,
+      unavailable: list.optional(),
+      run: z
+        .object({
+          id: str.regex(/^\d+$/),
+          event: z.enum(["push", "schedule", "workflow_dispatch"]),
+        })
+        .optional(),
       requests: num,
     }),
   })
@@ -187,7 +200,9 @@ export async function load() {
     return schema.parse((await import("../tests/fixtures/demo")).fixture());
   const base = import.meta.env.BASE_URL + "data/";
   const get = async (path: string) => {
-    const r = await fetch(base + path, { cache: "no-cache" });
+    const r = await fetch(base + path, {
+      cache: path === "manifest.json" ? "no-cache" : "force-cache",
+    });
     if (!r.ok) throw Error();
     return r.json();
   };

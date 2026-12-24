@@ -158,3 +158,62 @@ it("validates and ranks 5000 issues without rendering every card", async () => {
   await app();
   expect(screen.getAllByRole("article")).toHaveLength(20);
 }, 15000);
+
+it("uses aliases and explicit skills without double counting repository matches", () => {
+  const i = data.issues[0],
+    project = data.repos[0];
+  const result = score(i, project, { ...initial.profile, skills: ["Python"] });
+  expect(result.parts[0]).toBe(20);
+  expect(result.general).toEqual([]);
+  const textOnly = {
+    ...i,
+    skills: [],
+    labels: [],
+    title: "Update latest rapid sync",
+  };
+  expect(
+    score(textOnly, project, {
+      ...initial.profile,
+      interests: ["Testing", "Backend"],
+    }).specific,
+  ).toEqual([]);
+});
+it("supports search shortcuts, exact numbers and aliases", async () => {
+  await app();
+  const input = screen.getByLabelText("Search");
+  fireEvent.keyDown(window, { key: "/" });
+  expect(document.activeElement).toBe(input);
+  fireEvent.change(input, { target: { value: "#12" } });
+  expect(await screen.findByText("No matching issues")).toBeTruthy();
+  fireEvent.change(input, { target: { value: "JS" } });
+  expect(await screen.findByText(data.issues[2].title)).toBeTruthy();
+  expect(screen.queryByText(data.issues[0].title)).toBeNull();
+  input.blur();
+  fireEvent.keyDown(window, { key: "j" });
+  expect(document.activeElement?.classList.contains("title")).toBe(true);
+});
+it("selects an available project from the radar and removes the filter", async () => {
+  await app();
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: /data-garden\/leaf · 2 likely available/,
+    }),
+  );
+  expect(screen.getAllByRole("article")).toHaveLength(2);
+  fireEvent.click(screen.getByLabelText("Remove filter data-garden/leaf"));
+  expect(screen.getAllByRole("article")).toHaveLength(4);
+});
+it("preselects a suggested skill without writing until the wizard is finished", async () => {
+  await app();
+  fireEvent.click(screen.getByLabelText("Start with Python"));
+  const sheet = within(screen.getByRole("dialog"));
+  expect(
+    sheet.getByRole("button", { name: "Python" }).getAttribute("aria-pressed"),
+  ).toBe("true");
+  expect(restore().profile.skills).toEqual([]);
+  fireEvent.click(sheet.getByText("Python & data"));
+  fireEvent.click(sheet.getByText("Continue"));
+  fireEvent.click(sheet.getByText("Continue"));
+  fireEvent.click(sheet.getByText("Show recommendations"));
+  expect(restore().profile.skills).toEqual(["Python", "pandas", "NumPy"]);
+});

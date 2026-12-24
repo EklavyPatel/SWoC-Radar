@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { motion } from "motion/react";
-import { X, Check, ArrowRight } from "lucide-react";
+import { X, Check, ArrowRight, Search, Sparkles } from "lucide-react";
 import { experience, interests, levels, tech, type Profile } from "./data";
 
 export function Sheet({
@@ -81,7 +81,16 @@ export function Preferences({
   reset: () => void;
 }) {
   const [p, set] = useState(profile),
-    [step, go] = useState(0);
+    [step, go] = useState(0),
+    [query, search] = useState("");
+  const shown = tech.filter((s) =>
+    s.toLowerCase().includes(query.toLowerCase().trim()),
+  );
+  const stacks: Record<string, string[]> = {
+    "Web apps": ["TypeScript", "React", "CSS"],
+    "Python & data": ["Python", "pandas", "NumPy"],
+    Backend: ["Node.js", "SQL", "Docker"],
+  };
   function chips(field: "skills" | "interests", options: string[]) {
     return (
       <div className="row wrap">
@@ -101,7 +110,12 @@ export function Preferences({
   }
   return (
     <Sheet title="Preferences" close={close}>
-      <p>Step {step + 1} of 3 · Stored on this device</p>
+      <div className="steps" aria-hidden>
+        {[0, 1, 2].map((n) => (
+          <i key={n} className={step >= n ? "filled" : ""} />
+        ))}
+      </div>
+      <p>Step {step + 1} of 3 · Saved on this device</p>
       <h2>
         {
           [
@@ -112,9 +126,55 @@ export function Preferences({
         }
       </h2>
       {step === 0 ? (
-        chips("skills", tech)
+        <>
+          <p>
+            Pick individual skills or start with a stack. You can adjust any
+            selection.
+          </p>
+          <div className="row wrap presets">
+            {Object.keys(stacks).map((key) => (
+              <button
+                key={key}
+                onClick={() =>
+                  set({
+                    ...p,
+                    skills: [...new Set([...p.skills, ...stacks[key]])],
+                  })
+                }
+              >
+                <Sparkles />
+                {key}
+              </button>
+            ))}
+          </div>
+          <div className="search row">
+            <Search />
+            <input
+              aria-label="Search skills"
+              placeholder="Filter skills…"
+              type="search"
+              value={query}
+              onChange={(e) => search(e.target.value)}
+            />
+          </div>
+          <div className="row spread my-2">
+            <span>{p.skills.length} selected</span>
+            <button onClick={() => set({ ...p, skills: [] })}>
+              Clear selection
+            </button>
+          </div>
+          {shown.length ? (
+            chips("skills", shown)
+          ) : (
+            <p>No skills match that term.</p>
+          )}
+        </>
       ) : step === 1 ? (
         <>
+          <p>
+            We use this to prioritize difficulty levels. You can still browse
+            every issue.
+          </p>
           <div className="grid gap-2">
             {experience.map((s) => (
               <button
@@ -137,6 +197,9 @@ export function Preferences({
         </>
       ) : (
         <>
+          <p>
+            {p.experience} · {p.skills.join(", ") || "All technologies"}
+          </p>
           {chips("interests", interests)}
           <label>
             <input
@@ -148,7 +211,7 @@ export function Preferences({
           </label>
         </>
       )}
-      <div className="row spread my-6">
+      <div className="row spread my-6 wizardFoot">
         <button onClick={() => (step ? go(step - 1) : close())}>
           {step ? "Back" : "Skip"}
         </button>

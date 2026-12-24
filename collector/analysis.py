@@ -61,7 +61,7 @@ def clean(body):
 
 
 withdraw = r"no longer working|unassign me|someone else can take|cannot continue|can.t continue|dropping this|withdraw|not working on this anymore"
-interest = r"(?m)^/assign(?:\s|$)|\bi(?: would|'d) (?:love|be happy) to (?:work|take|contribute|pick|help|fix)|\bi(?: am|'m) interested in (?:this|the issue)|(?:could|can|would) you (?:please )?assign (?:it|this issue) to me|(?:can|may|could) i (?:work|take|contribute|be assigned)|assign (?:this (?:issue )?to )?me|i(?: would|.d) like to (?:contribute|work|take)|interested in (?:working|taking|contributing)|i want to work"
+interest = r"(?m)^/assign(?:\s+me)?[.!]?$|\bi(?: would|'d) (?:love|be happy) to (?:work|take|contribute|pick|help|fix)|\bi(?: am|'m) interested in (?:this|the issue)|(?:could|can|would) you (?:please )?assign (?:it|this issue) to me|(?:can|may|could) i (?:work|take|contribute|be assigned)|assign (?:this (?:issue )?to )?me|i(?: would|.d) like to (?:contribute|work|take)|interested in (?:working|taking|contributing)|i want to work"
 work = r"\bi(?: have|'ve) (?:already )?(?:started|implemented|opened a pr|submitted a pr)|\bi(?: am|'m) (?:currently )?implementing|i(?: am|.m) (?:currently )?working|i (?:have )?started (?:implementing|working)|i(?: will|.ll) submit a (?:pr|pull request)|i (?:have )?(?:already )?fixed this locally|^working on (?:a solution|this)|^opening a pr"
 stop = r"(?:this|issue) is (?:currently )?(?:blocked|reserved)|please wait before starting|no longer accepting contributions"
 release = r"issue is open again|anyone can work on this"
@@ -86,33 +86,41 @@ def comments(rows, at, since=None):
         activity = t
         body = clean(c["body"]).lower().replace("’", "'").strip()
         link = c["html_url"]
-        if re.search(withdraw, body) and not re.search(r"\b(?:do not|don.t) unassign", body):
-            claims.pop(login, None)
-            historical.pop(login, None)
-            continue
-        if re.search(r"\b(not|never|don.t|can.t|cannot|won.t|isn.t|no one)\b", body):
-            continue
-        if c.get("author_association") in ("OWNER", "MEMBER", "COLLABORATOR"):
-            if re.search(stop, body):
-                instruction = ("hold", link, t)
+        # Keep negation and question context local. A technical caveat in a
+        # later sentence must not cancel an earlier commitment.
+        for sentence in re.split(r"(?<=[.?!])\s+|\n+", body):
+            sentence = sentence.strip()
+            if re.search(withdraw, sentence) and not re.search(r"\b(?:do not|don.t) unassign", sentence):
+                claims.pop(login, None)
+                historical.pop(login, None)
                 continue
-            if re.search(release, body):
-                claims.clear()
-                instruction = ("release", link, t)
+            if re.search(r"\b(not|never|don.t|can.t|cannot|won.t|isn.t|no one)\b", sentence):
                 continue
-        kind = (
-            "work"
-            if re.search(work, body, re.M) and "?" not in body
-            else "interest"
-            if re.search(interest, body)
-            else None
-        )
-        if kind:
-            if age(t, at) <= settings[kind + "Days"]:
-                if login not in claims or kind == "work":
-                    claims[login] = (kind, link, t)
-            else:
-                historical[login] = ("old" if age(t, at) > settings["oldDays"] else "expired", link, t)
+            if c.get("author_association") in ("OWNER", "MEMBER", "COLLABORATOR"):
+                if re.search(stop, sentence):
+                    instruction = ("hold", link, t)
+                    continue
+                if re.search(release, sentence):
+                    claims.clear()
+                    instruction = ("release", link, t)
+                    continue
+            kind = (
+                "work"
+                if re.search(work, sentence, re.M) and "?" not in sentence
+                else "interest"
+                if re.search(interest, sentence)
+                else None
+            )
+            if kind:
+                if age(t, at) <= settings[kind + "Days"]:
+                    if login not in claims or kind == "work":
+                        claims[login] = (kind, link, t)
+                else:
+                    historical[login] = (
+                        "old" if age(t, at) > settings["oldDays"] else "expired",
+                        link,
+                        t,
+                    )
     return list(claims.values()), list(historical.values())[-3:], instruction, activity
 
 

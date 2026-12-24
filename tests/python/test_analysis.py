@@ -236,3 +236,11 @@ def test_timeline_comments_and_assignment_label():
     status(i, True, [], AT)
     assert i["status"] == "POSSIBLY_IN_PROGRESS"
     assert not i["assignees"]
+
+
+def test_interest_is_not_canceled_by_a_technical_caveat():
+    text = "Hello! I'd love to work on this issue.\nThe exported format does not include every field."
+    assert comments([comment(text)], AT)[0][0][0] == "interest"
+    assert comments([comment("Can I ask a question? I am working on this.")], AT)[0][0][0] == "work"
+    assert not comments([comment("/assign @someone")], AT)[0]
+    assert not comments([comment("I am working on this. Please unassign me.")], AT)[0]

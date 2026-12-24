@@ -1,4 +1,5 @@
 import {
+  interests,
   days,
   experience,
   levels,
@@ -17,35 +18,28 @@ export const names = [
 ];
 export function types(i: Issue) {
   const text = [i.title, ...i.labels, ...i.skills].join(" ");
-  return [
-    "Bug fixes",
-    "Features",
-    "Documentation",
-    "Testing",
-    "UI/UX",
-    "Data Science",
-    "Machine Learning",
-    "Backend",
-    "Frontend",
-  ].filter((_, k) =>
+  return interests.filter((_, k) =>
     [
       /\b(bug|fix|defect)\b/i,
       /feature|enhancement/i,
       /docs|documentation|readme/i,
-      /test/i,
+      /\btests?\b|\btesting\b|pytest|vitest|jest/i,
       /\bui\b|design|ux/i,
       /data science|pandas/i,
       /machine learning/i,
-      /back.?end|api|server/i,
-      /front.?end|react|vue|css/i,
+      /\bback[ -]?end\b|\bapi\b|\bserver\b/i,
+      /\bfront[ -]?end\b|\breact\b|\bvue\b|\bcss\b/i,
     ][k].test(text),
   );
 }
-export function score(i: Issue, p: Project, u: Profile) {
-  const specific = [...i.skills, ...types(i)].filter(
-    (s) => u.skills.includes(s) || u.interests.includes(s),
+export function score(i: Issue, p: Project, u: Profile, categories = types(i)) {
+  const specific = [
+    ...i.skills.filter((s) => u.skills.includes(s)),
+    ...categories.filter((s) => u.interests.includes(s)),
+  ];
+  const general = p.skills.filter(
+    (s) => u.skills.includes(s) && !specific.includes(s),
   );
-  const general = p.skills.filter((s) => u.skills.includes(s));
   const match = Math.min(
     35,
     new Set(specific).size * 15 +

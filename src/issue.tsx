@@ -1,3 +1,4 @@
+import { Mark } from "./Radar";
 import {
   Bookmark,
   ArrowUpRight,
@@ -27,7 +28,7 @@ import {
 } from "./data";
 import { Sheet, Select } from "./controls";
 import { score, names, caps } from "./score";
-import { useState } from "react";
+import { useState, memo } from "react";
 
 export const icons = [
   CheckCircle2,
@@ -69,7 +70,7 @@ export function Badge({ i }: { i: Issue }) {
     </span>
   );
 }
-export function IssueCard({
+export const IssueCard = memo(function IssueCard({
   i,
   p,
   rank,
@@ -118,7 +119,7 @@ export function IssueCard({
   const tags = (
     <div className="row wrap tags">
       <Badge i={i} />
-      <span className="difficulty">
+      <span className={"difficulty " + i.difficulty}>
         <Signal />
         {i.difficulty}
       </span>
@@ -227,13 +228,21 @@ export function IssueCard({
     <article className={"issue " + (compact ? "compact" : "")}>
       <div className="row spread">
         <div className="row repo">
-          <span className={"avatar a" + (p.id % 4)}>
-            {p.full.split("/")[1]?.[0]}
-          </span>
-          {p.full} <code>#{i.number}</code>
+          <Mark name={p.full} />
+          <a
+            href={"#/?repo=" + encodeURIComponent(p.full)}
+            title={"View all issues in " + p.full}
+          >
+            {p.full}
+          </a>{" "}
+          <code>#{i.number}</code>
         </div>
         <div className="row">
-          <button className="score" onClick={() => open("why")}>
+          <button
+            aria-label={"Explain match score " + rank.total + " of 100"}
+            className="score"
+            onClick={() => open("why")}
+          >
             <svg viewBox="0 0 24 24" aria-hidden>
               <circle
                 cx="12"
@@ -254,7 +263,11 @@ export function IssueCard({
       </button>
       {!compact && (
         <p className="line-clamp-2">
-          {i.description || "No description provided."}
+          {i.description
+            .replace(/!\[[^\]]*\]\([^)]+\)/g, "")
+            .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+            .replace(/(^|\s)[#>*_]+|\*\*/g, " ")
+            .trim() || "No description provided."}
         </p>
       )}
       {tags}
@@ -335,4 +348,4 @@ export function IssueCard({
       )}
     </article>
   );
-}
+});

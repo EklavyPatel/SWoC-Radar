@@ -1,4 +1,5 @@
 import argparse
+import os
 from collections import defaultdict, deque
 import re
 from datetime import datetime, timedelta
@@ -132,7 +133,7 @@ def collect(client, state, args, at):
         previous[record["repo"]][record["id"]] = record
     # Rules are versioned so an incremental run applies new mappings to
     # cached records as well. Re-check potentially affected green badges.
-    migrate = state.get("ruleVersion") != 2
+    migrate = state.get("ruleVersion") != 3
     checkpoints = state.setdefault("checkpoints", {})
     for key in list(checkpoints):
         if key not in {str(p["id"]) for p in projects}:
@@ -242,7 +243,7 @@ def collect(client, state, args, at):
     if not failed and checked == len(issues) and not state["warning"]:
         state["lastComplete"] = at
     state.update(
-        ruleVersion=2,
+        ruleVersion=3,
         cursor=start + max(1, scanned if failed else 1),
         repos=projects,
         issues=sorted(issues.values(), key=lambda i: i["id"]),
@@ -261,6 +262,14 @@ def collect(client, state, args, at):
         requests=client.count,
         remaining=client.remaining,
     )
+    run_id = os.getenv("GITHUB_RUN_ID", "")
+    event = os.getenv("GITHUB_EVENT_NAME")
+    if (
+        run_id.isdecimal()
+        and event in ("push", "schedule", "workflow_dispatch")
+        and os.getenv("GITHUB_REPOSITORY") == "EklavyPatel/SWoC-Radar"
+    ):
+        coverage["run"] = {"id": run_id, "event": event}
     return dict(
         version=1,
         id=uuid4().hex,

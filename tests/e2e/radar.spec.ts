@@ -83,7 +83,7 @@ test.describe("demo", () => {
       await sheet.getByRole("button", { name: "Add to tracker" }).click();
       await sheet.getByLabel("Private notes").fill("Review docs");
       await page.keyboard.press("Escape");
-      await page.getByRole("link", { name: "Tracker" }).click();
+      await page.locator("nav").getByRole("link", { name: "Tracker" }).click();
       await page.reload();
       await expect(page.getByLabel("Private notes")).toHaveValue("Review docs");
       await page.getByRole("link", { name: "Saved" }).click();
@@ -97,4 +97,20 @@ test.describe("demo", () => {
       await fit();
     });
   }
+});
+
+test("radar, keyboard focus and low motion", async ({ page }) => {
+  test.skip(smoke);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await expect(page.locator(".sweep")).toHaveCSS("animation-name", "none");
+  await page.locator(".radarList button").first().click();
+  await expect(page.locator("article")).toHaveCount(2);
+  await page.keyboard.press("j");
+  await expect(page.locator("article .title").first()).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("/");
+  await expect(page.getByRole("searchbox")).toBeFocused();
 });
