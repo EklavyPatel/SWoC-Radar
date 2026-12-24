@@ -12,7 +12,7 @@ import { useLocation } from "react-router-dom";
 import {
   Radar,
   Compass,
-  Github,
+  Star,
   X,
   Activity,
   AlertCircle,
@@ -767,12 +767,16 @@ export default function App() {
           <div className="row">
             <a
               className="sourceCode"
-              aria-label="Source on GitHub"
+              aria-label="Star SWoC Radar on GitHub"
+              title="Star SWoC Radar on GitHub"
               href="https://github.com/EklavyPatel/SWoC-Radar"
               target="_blank"
               rel="noreferrer"
             >
-              <Github />
+              <Star aria-hidden="true" />
+              <span>
+                Star<span> on GitHub</span>
+              </span>
             </a>
             <button
               aria-label="Switch theme"

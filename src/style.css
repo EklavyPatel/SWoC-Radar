@@ -938,12 +938,52 @@ nav a[aria-current]:after {
   background: var(--purple);
 }
 .sourceCode {
-  color: var(--muted);
-  padding: 8px;
+  color: var(--text);
+  border: 1px solid var(--edge);
+  background: var(--surface);
+  border-radius: 9px;
+  padding: 0 11px;
+  height: 38px;
+  gap: 6px;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.sourceCode:hover,
+.sourceCode:focus-visible {
+  border-color: var(--amber);
+  background: var(--raised);
 }
 .sourceCode svg {
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
+  color: var(--amber);
+  fill: currentColor;
+}
+@media (max-width: 650px) {
+  header .row:last-child {
+    gap: 3px;
+  }
+  .sourceCode {
+    height: 36px;
+    padding: 0 7px;
+    gap: 4px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 369px) {
+  header .primary svg {
+    display: none;
+  }
+  .brand {
+    gap: 4px;
+    font-size: 15px;
+  }
+  .sourceCode {
+    padding: 0 5px;
+  }
+  .brand svg {
+    width: 21px;
+  }
 }
 .workspace {
   margin-top: 22px;
@@ -1597,7 +1637,7 @@ main:has(.feed):not(:has(.workspace)) {
   .mast h1 {
     font-size: 30px;
   }
-  .sourceCode {
+  .sourceCode span span {
     display: none;
   }
 }

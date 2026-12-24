@@ -62,6 +62,15 @@ test.describe("demo", () => {
           await page.evaluate(() => document.documentElement.scrollWidth),
         ).toBeLessThanOrEqual(width);
       await fit();
+      const star = page.getByRole("link", {
+        name: "Star SWoC Radar on GitHub",
+      });
+      await expect(star).toBeVisible();
+      await expect(star).toHaveAttribute(
+        "href",
+        "https://github.com/EklavyPatel/SWoC-Radar",
+      );
+      await expect(star).toHaveAttribute("target", "_blank");
       const click = async (name: string) =>
         page.getByRole("button", { name, exact: true }).first().click();
       await click("Preferences");
