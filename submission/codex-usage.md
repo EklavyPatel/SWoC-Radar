@@ -12,7 +12,7 @@ Codex inspected an empty workspace, recorded a plan, examined the public project
 
 ## Limitations
 
-The live sample covers only three inventories. It used browser API reads and reduced fields because shell DNS was blocked. It does not establish full scheduled collector reliability. English rules can miss intent and private work. A high score cannot guarantee acceptance. Data expires. The tool cannot award points or verify every maintainer policy.
+After the first three-project local sample, GitHub Actions scanned 175 active repositories. Some evidence is pending and one directory link returned 404. English rules can miss intent and private work. A high score cannot guarantee acceptance. Data expires. The tool cannot award points or verify every maintainer policy.
 
 ## Genuine session captures
 
@@ -20,4 +20,4 @@ Capture the real Codex progress update about finding 177 cards, the follow-up di
 
 ## Screenshot key
 
-All images in screenshots/ use explicitly labeled demonstration fixtures. desktop.png and mobile.png show discovery. personalized.png shows Python and pandas preferences applied. evidence.png shows the evidence drawer. saved.png and projects.png show local bookmarks and project exploration.
+The live/ subfolder shows the deployed site using public GitHub data. The six original images directly under screenshots/ show an earlier design using labeled demonstration fixtures. desktop.png and mobile.png show discovery. personalized.png shows Python and pandas preferences applied. evidence.png shows the evidence drawer. saved.png and projects.png show local bookmarks and project exploration.

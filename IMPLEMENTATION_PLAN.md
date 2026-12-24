@@ -23,8 +23,9 @@ Check stale, empty, missing and populated surfaces and keyboard controls.
 - Browser review found no horizontal overflow at six widths. Screenshots show fixtures.
 
 ## Contributor workspace revision
-- [ ] Isolate unavailable registry entries, increase useful evidence checks and test additional discussion language.
-- [ ] Rework matching, filters, onboarding and responsive layout.
-- [ ] Verify scheduled Actions and fresh deployed inventory. Record production screenshots and update handoff.
+- [x] Isolate unavailable registry entries, increase useful evidence checks and test additional discussion language.
+- [x] Rework matching, filters, onboarding and responsive layout.
+- [x] Verify deployed inventory, record live production screenshots and update handoff.
+- [ ] Confirm a schedule-triggered refresh independently of push-triggered runs.
 
 The current capture wastes wide monitor space beyond 1240 px and buries project navigation. Use a three-column desktop workspace [stack and filters | ranked issues | interactive project radar and shortcuts]. At 1024 collapse the radar into a drawer. At 768 and below both side tools become sheets. Keep the feed primary on 320, 375 and 390. Choose ink #0e0f16, slate #181a25, violet #b29aff, mint #64e4bc, muted #aab1c8 and white #f4f5ff. Use system sans for titles and monospace for short repository references. The radar must filter real projects and explain its ranking. Include keyboard controls, motion reduction, accessible text and visible empty, offline, loading, storage error, and incomplete states.

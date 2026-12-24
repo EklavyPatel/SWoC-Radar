@@ -4,7 +4,7 @@ The score is a ranking aid out of 100. It does not predict acceptance.
 
 | Component | Rule |
 | --- | --- |
-| Skills, 35 | Each distinct selected skill or interest matched in the issue earns 15, plus 5 once for any specific match. Each selected project technology adds 5 up to 10. Cap the total at 35. Extra technologies cost nothing. |
+| Skills, 35 | Each distinct selected skill or interest matched in the issue earns 15, plus 5 once for any specific match. Each selected project technology absent from the specific matches adds 5 up to 10. A skill found in both places counts only once. Cap the total at 35. Extra technologies cost nothing. |
 | Difficulty, 25 | First-time and beginner profiles target beginner work, intermediate adds medium, experienced includes advanced. Within range award 25 for any or preferred difficulty and 15 for a different preference. Above range earns 5. Unknown and conflicting earn zero. |
 | Availability, 20 | Likely available earns 20. Interest earns 8. Other states earn zero. |
 | Freshness, 10 | Round 10 × 2 raised to the power of negative age in days divided by 14. Use the newer of creation and checked human activity or reopening. |

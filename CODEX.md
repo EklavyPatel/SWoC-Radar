@@ -13,5 +13,11 @@ Keep development local. No publication, remote writes, messages, claims, telemet
 - Use the README commands from repository root. Exercise the demo and a clean production build separately. CI is credential-free. Review generated screenshots for fixture disclosure and privacy.
 - Record test counts and failures honestly. Distinguish mocked checks from live integrations. Keep the plan checklist and STATUS.md current.
 
+## Live workspace
+
+- Production runs at https://eklavypatel.github.io/SWoC-Radar/. A main push touching collector, config or app paths can trigger publication. Keep generated state on radar-data and published assets on gh-pages. Confirm the run event in Evidence coverage when diagnosing a scheduled refresh.
+- src/Radar.tsx owns the skyline, project ranking and coverage. src/Filters.tsx owns the filters. Keep the feed usable at 320px, collapse both side tools on tablets and verify the three-column view at 1440px. Keep keyboard focus visible and respect reduced motion.
+- Keep the score formula in docs/scoring.md aligned with src/score.ts. Update ruleVersion in collector/main.py when cached classifications need migration. Review coverage.unavailable separately from coverage.failed.
+
 ## Quick verification
 Run python -m pytest, ruff check collector tests/python, npm run check, npm test and npm run build:demo. Run npm run e2e after installing Chromium. For a production smoke build set PAGES_BASE to match the Vite --base argument. Never enable deployment while testing locally. The generated dist-local/SWoC-Radar.html file is a frozen preview, not source. Rebuild it with npm run offline.

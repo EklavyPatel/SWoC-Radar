@@ -6,9 +6,9 @@ Each GitHub repository lookup validates public visibility and obtains its immuta
 
 ## Collection sequence
 
-1. Refresh registry metadata daily. Rotate the starting project on successive runs.
+1. Refresh registry metadata daily. An individual GitHub 404 appears in coverage.unavailable and is retried on the next registry cycle. It does not force a full registry reload on every scan. Rotate the starting project on successive runs.
 2. Reconcile open issues every five days. Between full scans query all states since the previous successful scan minus five minutes. Follow Link headers at 100 items per page. A failed page invalidates the whole repository scan. Preserve previous records with stale flags and the old checkpoint. Omission on a full scan means missing. Only an explicit closed response confirms closure.
-3. Reuse complete evidence for unchanged issues for up to 24 hours. Prioritize unassigned candidates, program and beginner labels, assignment removals, prior availability and activity. Take one per repository each round. Recheck issue identity, state and assignments before timeline, comment and PR reads. Community guide lookups use spare capacity.
+3. Reuse complete evidence for unchanged issues for up to 24 hours. Prioritize unassigned candidates, program and beginner labels, assignment removals, prior availability and activity. Take one per repository each round. Use the completed inventory for first checks. Recheck individual issues on evidence renewal. Reuse paginated timeline comments only when required fields and unique IDs account for the full comment count. Fall back to paginated comments for missing fields or counts. Ambiguity prevents a green badge. Community guide lookups use spare capacity.
 4. Validate identifiers, write a versioned snapshot, read it back, atomically replace collector state, then switch the public manifest. A failed write before switching leaves the last manifest readable. If all active scans fail the run fails. The next run can resume from the last completed state.
 5. The browser revalidates the manifest, loads only its named snapshot, checks the Zod schema and ID relationships, and downgrades expired evidence. Personalization never calls GitHub.
 

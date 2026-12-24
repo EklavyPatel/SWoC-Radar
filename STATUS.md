@@ -1,25 +1,25 @@
 # SWoC Radar handoff
 
-Updated 24 December 2026. Source and submission materials prepared for the user-created EklavyPatel/SWoC-Radar repository. The public site is https://eklavypatel.github.io/SWoC-Radar/ and the approved Pages source branch is gh-pages. The initial deployment served the sample. The first Actions collection persisted 4,596 issues. Direct main deployment was rejected by environment protection. Refresh now publishes through gh-pages. No contribution actions or challenge submission occurred.
+Updated 24 December 2026. [Production](https://eklavypatel.github.io/SWoC-Radar/) runs on GitHub Pages. The user approved publication of the site and source in EklavyPatel/SWoC-Radar. No issues were claimed, comments sent or challenge forms submitted.
 
-## Start here
-- After collection and npm run offline, open dist-local/SWoC-Radar.html directly to inspect a frozen real-data sample. The browser downgrades expired checks. Use npm run offline to regenerate the file after a successful collection.
-- Use npm run demo for the separately labeled fixture journey. Run npm run dev for public/data. See README.md for installation and collection.
-- Read CODEX.md for editing conventions and IMPLEMENTATION_PLAN.md for progress. Workflow deployment is gated. Running the remote refresh workflow would write only the dedicated data branch even with Pages disabled.
+## Production checks
 
-## Verified locally
+- The official directory yielded 177 links. GitHub verified 176 repositories, including one inactive project. All 175 active projects were scanned. GitHub returned 404 for jgourav8900-droid/INCLUAI. Radar lists the unavailable entry separately and retries at the next daily registry refresh.
+- Complete issue evidence checks grew from 222 to [768](https://github.com/EklavyPatel/SWoC-Radar/actions/runs/51536510810) and then [1,349](https://github.com/EklavyPatel/SWoC-Radar/actions/runs/51538539971) across incremental refreshes. The latter indexed 4,596 issues and used 1,450 requests. This is the snapshot shown in [live screenshots](submission/screenshots/live). Separate fixture screenshots in the parent directory document the earlier prototype.
+- Checked six public threads against the deployed 07:43 UTC snapshot. Morphora #70, HackRadar #294 and mimir-nest #34 showed interest. LabStash #8 had bot replies. One-File-Tools #927 and Trajectory-IR #666 had technical discussion without detected claims. No likely available record had incomplete evidence, a stale flag, a lock or an assignee in this snapshot.
+- The [next production refresh](https://github.com/EklavyPatel/SWoC-Radar/actions/runs/51539014044) passed smoke testing and [Pages deployment](https://github.com/EklavyPatel/SWoC-Radar/actions/runs/51541379412). The live site served 4,598 issues with 2,081 complete evidence checks, 2,517 pending and 873 likely available. It used 1,450 requests. This run was triggered by a push.
+- Raw comments, API caches and browser notes stay out of published state. The radar-data branch stores sanitized incremental state. The gh-pages branch receives the tested site. See [deployment](docs/deployment.md).
+
+## Verification
 
 | Check | Result |
 | --- | --- |
-| Directory | Public PROJECTS array and rendered cards both yielded 177 entries. Dated text capture has 177 distinct links. |
-| Live sample | Three participating repositories indexed. 28 open issues after excluding 21 pull request entries. Five complete evidence checks, 23 pending. 28 GitHub GETs including metadata probes, 30 remaining at last response. |
-| Python | 91 pytest tests passed. Ruff lint and format clean. Python 3.14 in local temporary environment with cached packages. Actions targets 3.12. |
-| Frontend | Strict TypeScript and Prettier checks passed. Eight Vitest tests passed. A 5,000-item generated fixture took 138 ms for parsing, scoring and sorting in the final local run. No Lighthouse measurement. |
-| Builds | Root production, /swoc-radar/ production, isolated demo and offline copy built. No demo repository marker in production JS. |
-| Browser | Playwright browser connector ran the journey against locally intercepted built assets at 320, 375, 390, 768, 1024 and 1440 pixels. No horizontal overflow or console errors observed. Saved issue and private note survived reload. Outgoing fixture URL was intercepted. Production subpath smoke loaded real data. Six fixture screenshots in submission/screenshots. |
+| [CI](https://github.com/EklavyPatel/SWoC-Radar/actions/runs/51539014152) | 101 pytest, 12 Vitest and 7 browser tests passed. Ruff, ESLint, strict TypeScript and production and demo builds passed. |
+| Performance | The 5,000-issue fixture took 76 ms for validation and ranking in that CI run. This excludes downloads and browser rendering. |
+| Browser | Chromium checked 320, 375, 390, 768, 1024 and 1440 px on the deployed site. No horizontal overflow, failing responses or console errors observed. Tested Python and pandas preferences, evidence, saving and project navigation. |
+| Recovery | Local browser tests covered an invalid manifest, loading, denied storage, empty results, keyboard focus, reduced motion and a reload with a saved issue and private tracker note. |
+| Environment | Shell DNS and browser launches were restricted. The connected browser exercised local built assets and production. GitHub Actions ran the full connected collector and native Playwright suite. |
 
-## Limits and next checks
+## Next maintainer
 
-- DNS, socket and Chrome process restrictions prevented a direct shell live run and native Playwright CLI execution. Browser API reads provided projected public fields to the Python collection and analysis code for the local sample. Some issue bodies were shortened. The sample did not exercise the final individual recheck and guide calls live. It is not a full registry sweep. The CLI discovered all seven browser tests. Rerun CI on a connected machine.
-- The npm CLI installed locked app packages from cached archives with install scripts disabled. ESLint and its parser were unavailable in that cache. The first remote CI run passed, including the pinned lint command and Playwright tests.
-- Highest priority is a connected collector run with a public-read token, then a second incremental run to verify rate limits, actual metadata changes, guide discovery and historical transitions. Monitor per-project failures and incomplete PR checks. Future work includes broader English and multilingual signal coverage.
+Read [CODEX.md](CODEX.md) and [the plan](IMPLEMENTATION_PLAN.md). Run npm run demo for isolated fixtures and npm run dev after local collection for real data. The offline build is a frozen copy and needs regeneration after changes. Monitor the unavailable directory link and evidence expiration over successive cycles. Keep incomplete results uncertain. English language heuristics can miss unusual wording and work outside public discussions.
