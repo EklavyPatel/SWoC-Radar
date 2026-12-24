@@ -1,3 +1,6 @@
+import { competition } from "./competition";
+import { flags } from "./features";
+import { unavailable } from "./score";
 import { z } from "zod";
 import { blank, dates, inRange, sorts } from "./Filters";
 import {
@@ -15,6 +18,20 @@ export type Result = Row & { text: string; categories: string[] };
 const flag = z.boolean();
 const querySchema = z
   .strictObject({
+    crowd: z.enum([blank.crowd, "Low", "Moderate", "High", "Unknown"]),
+    confidence: z.enum([blank.confidence, "High", "Moderate", "Low"]),
+    verified: z.enum([
+      blank.verified,
+      "Past hour",
+      "Past six hours",
+      "Past day",
+    ]),
+    response: z.enum([
+      blank.response,
+      "Sufficient sample",
+      "Observed replies",
+      "Insufficient data",
+    ]),
     q: z.string().max(500),
     quick: z.number().int().min(0).max(6),
     sort: z.enum(sorts),
@@ -72,21 +89,61 @@ export function matching(rows: Result[], f: Filter, local: Local, page = 0) {
       return false;
     if (page === 2) return !!local.bookmarks[i.id];
     if (page === 3) return !!local.tracker[i.id];
+    if (i.liveClosed) return false;
+    if (
+      !f.status.length &&
+      f.quick !== 6 &&
+      ((flags.enableRecommendationV2 && unavailable(i)) ||
+        (flags.enableProfilePersonalization &&
+          i.skills.some((t) => profile.avoid?.includes(t))))
+    )
+      return false;
+    if (flags.enableAdvancedFilters) {
+      if (
+        flags.enableCompetitionIntelligence &&
+        f.crowd !== blank.crowd &&
+        competition(i).grade !== f.crowd
+      )
+        return false;
+      if (f.confidence !== blank.confidence && i.confidence !== f.confidence)
+        return false;
+      if (
+        f.verified !== blank.verified &&
+        (!i.complete ||
+          !i.verified ||
+          days(i.verified) * 24 >
+            (
+              { "Past hour": 1, "Past six hours": 6, "Past day": 24 } as Record<
+                string,
+                number
+              >
+            )[f.verified])
+      )
+        return false;
+      if (flags.enableMaintainerInsights && f.response !== blank.response) {
+        const rate = p.response?.rate;
+        if (
+          f.response === "Insufficient data"
+            ? rate !== undefined
+            : rate === undefined ||
+              (f.response === "Observed replies" && rate <= 0)
+        )
+          return false;
+      }
+    }
     const removed =
+      (f.quick === 5 || f.removed) &&
       !!i.unassigned &&
       !i.stale &&
       !i.assignees.length &&
       days(i.unassigned) < 7;
     if (
-      ![
-        true,
-        i.difficulty === "Beginner",
-        i.status === "LIKELY_AVAILABLE",
-        days(i.created) < 1,
-        categories.includes("Documentation"),
-        removed,
-        !!local.bookmarks[i.id],
-      ][f.quick]
+      (f.quick === 1 && i.difficulty !== "Beginner") ||
+      (f.quick === 2 && i.status !== "LIKELY_AVAILABLE") ||
+      (f.quick === 3 && days(i.created) >= 1) ||
+      (f.quick === 4 && !categories.includes("Documentation")) ||
+      (f.quick === 5 && !removed) ||
+      (f.quick === 6 && !local.bookmarks[i.id])
     )
       return false;
     if (
@@ -121,7 +178,7 @@ export function unassigned(r: Row) {
     !i.stale && !!i.unassigned && !i.assignees.length && days(i.unassigned) < 7
   );
 }
-export function daily(rows: Row[], at: string) {
+export function daily(rows: Row[], at: string, avoid: string[] = []) {
   const start = new Date(at);
   start.setHours(0, 0, 0, 0);
   const recent = (r: Row) =>
@@ -130,7 +187,12 @@ export function daily(rows: Row[], at: string) {
     );
   const sorted = rows
     .filter(
-      (r) => r.i.complete && !r.i.excluded && r.i.status === "LIKELY_AVAILABLE",
+      (r) =>
+        r.i.complete &&
+        !unavailable(r.i) &&
+        r.i.status === "LIKELY_AVAILABLE" &&
+        (!flags.enableProfilePersonalization ||
+          !r.i.skills.some((s) => avoid.includes(s))),
     )
     .sort(
       (a, b) =>

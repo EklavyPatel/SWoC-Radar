@@ -10,6 +10,12 @@ test.beforeEach(async ({ page, context }) => {
   errors.length = 0;
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => {
+    // Chromium reports a network console event for the intentional 429 fixture.
+    if (
+      m.location().url === "https://api.github.com/users/limited" &&
+      m.text().includes("429")
+    )
+      return;
     if (m.type() === "error") errors.push(m.text());
   });
   await context.route("**/*", async (route) => {
@@ -177,3 +183,11 @@ test("searches, alerts, daily picks and comparison on a phone", async ({
     375,
   );
 });
+
+import { journeys } from "./v2";
+for (const width of [390, 1440])
+  test("V2 contributor workflows " + width, async ({ page }) => {
+    test.skip(smoke);
+    test.setTimeout(60000);
+    await journeys(page, width);
+  });

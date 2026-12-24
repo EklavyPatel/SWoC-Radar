@@ -1,0 +1,9 @@
+# Compatible data
+
+Manifest and snapshot stay at version 1. V1 consumers may ignore new optional fields. Issue descriptions retain Markdown up to 650 characters. The truncated indicator distinguishes known full excerpts from shortened ones. V1 text is marked as an excerpt. Issue fields may include skillLabels, locked, prChecked, withdrawn and teamReply. Project response summaries contain eligible, sampled, responded, minimum, start, end, optional rate, medianHours and latest. Coverage adds attempts, reused, prRenewed, checkErrors, deferred, stale and stopReason. PR checks may expire sooner than discussion checks.
+
+State retains queue offsets by project and pending dates. Each fourth candidate slot favors older work. Existing successful scans rotate through projects. Overlapping incremental inventory still runs first. Changed records invalidate evidence. The default 24-hour discussion, 8-hour PR and 48-hour individual state checks operate alongside five-day reconciliation. PR data is deduplicated within a run. Response analysis reuses existing observations. The limits remain 1,450 calls, 30 reserve, 900 candidates and 25 pages. Deferred work does not count as complete.
+
+Storage keys remain radar-v1 and radar-demo. Optional values include simple filter mode, the first-issue draft, imported, preferred, learning and avoided technologies and SWoC priority. Identity keys, saved searches, theme and notes are unchanged. A shared URL contains only filter values. Never share a browser storage dump. Reset is local and explicit. Live overlays are session-only.
+
+When required fields fail validation, Radar attempts to retain the original value in a local recovery key (radar-v1-recovery or radar-demo-recovery) and restore each valid top-level field. A corrupt item can invalidate its own collection. Recovery depends on available browser storage. The explicit reset also removes the matching recovery copy. No browser data is uploaded.

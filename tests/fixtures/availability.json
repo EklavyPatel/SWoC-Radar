@@ -1,0 +1,12 @@
+[
+  [[], true, "LIKELY_AVAILABLE"],
+  [[], false, "UNKNOWN"],
+  [["assigned", "hold", "work"], false, "ASSIGNED"],
+  [["hold", "linked"], true, "BLOCKED"],
+  [["linked", "interest"], false, "LINKED_OPEN_PR"],
+  [["work"], false, "UNKNOWN"],
+  [["merged", "work"], true, "UNKNOWN"],
+  [["mention"], true, "POSSIBLY_IN_PROGRESS"],
+  [["closed", "interest"], true, "INTEREST_SHOWN"],
+  [["closed", "release"], true, "LIKELY_AVAILABLE"]
+]

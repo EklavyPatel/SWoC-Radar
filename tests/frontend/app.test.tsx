@@ -236,3 +236,24 @@ it("shows newly matching results until acknowledged", async () => {
   fireEvent.click(sheet.getByLabelText("Delete My search"));
   expect(restore().searches).toEqual([]);
 });
+
+import { flags } from "../../src/features";
+it("supports the legacy workspace and preserves typing shortcuts", async () => {
+  const enabled = { ...flags };
+  try {
+    for (const k of Object.keys(flags) as (keyof typeof flags)[])
+      flags[k] = false;
+    await app();
+    expect(screen.queryByText("Personalize with GitHub")).toBeNull();
+    expect(screen.queryByText("Find my first issue")).toBeNull();
+    expect(screen.queryByText("Top picks for you")).toBeNull();
+    const input = screen.getByRole("searchbox");
+    fireEvent.keyDown(input, { key: "k", ctrlKey: true });
+    expect(screen.queryByLabelText("Find command")).toBeNull();
+    fireEvent.click(screen.getByText(data.issues[0].title));
+    expect(screen.queryByText("Check availability now")).toBeNull();
+    expect(screen.getByText("Availability evidence")).toBeTruthy();
+  } finally {
+    Object.assign(flags, enabled);
+  }
+});

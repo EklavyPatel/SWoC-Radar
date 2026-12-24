@@ -1,5 +1,6 @@
 import re
 from .storage import read, settings, age
+from .responses import observe
 from .github_client import Failure
 
 labels = read("config/label_mappings.json")
@@ -8,6 +9,13 @@ dictionary = read("config/skill_mappings.json")
 
 def norm(text):
     return re.sub(r"[\W_]+", " ", text.lower()).strip()
+
+
+def eligibility(names, repo):
+    allowed = set(labels["program"] + labels.get("projectPrograms", {}).get(repo, []))
+    return [s for s in names if norm(s) in allowed], bool(
+        set(map(norm, names)).intersection(labels["excluded"])
+    )
 
 
 def classify(raw, repo, text):
@@ -60,14 +68,14 @@ def clean(body):
     )
 
 
-withdraw = r"no longer working|unassign me|someone else can take|cannot continue|can.t continue|dropping this|withdraw|not working on this anymore"
-interest = r"(?m)^/assign(?:\s+me)?[.!]?$|\bi(?: would|'d) (?:love|be happy) to (?:work|take|contribute|pick|help|fix)|\bi(?: am|'m) interested in (?:this|the issue)|(?:could|can|would) you (?:please )?assign (?:it|this issue) to me|(?:can|may|could) i (?:work|take|contribute|be assigned)|assign (?:this (?:issue )?to )?me|i(?: would|.d) like to (?:contribute|work|take)|interested in (?:working|taking|contributing)|i want to work"
-work = r"\bi(?: have|'ve) (?:already )?(?:started|implemented|opened a pr|submitted a pr)|\bi(?: am|'m) (?:currently )?implementing|i(?: am|.m) (?:currently )?working|i (?:have )?started (?:implementing|working)|i(?: will|.ll) submit a (?:pr|pull request)|i (?:have )?(?:already )?fixed this locally|^working on (?:a solution|this)|^opening a pr"
-stop = r"(?:this|issue) is (?:currently )?(?:blocked|reserved)|please wait before starting|no longer accepting contributions"
-release = r"issue is open again|anyone can work on this"
+rules = read("config/availability-v1.json")
+withdraw, interest, work, stop, release = (
+    rules[k] for k in ("withdraw", "interest", "work", "stop", "release")
+)
 
 
-def comments(rows, at, since=None):
+def comments(rows, at, since=None, stats=None):
+    withdrawn = set()
     claims, historical = {}, {}
     instruction = None
     activity = since
@@ -91,12 +99,14 @@ def comments(rows, at, since=None):
         for sentence in re.split(r"(?<=[.?!])\s+|\n+", body):
             sentence = sentence.strip()
             if re.search(withdraw, sentence) and not re.search(r"\b(?:do not|don.t) unassign", sentence):
+                if login in claims:
+                    withdrawn.add(login)
                 claims.pop(login, None)
                 historical.pop(login, None)
                 continue
-            if re.search(r"\b(not|never|don.t|can.t|cannot|won.t|isn.t|no one)\b", sentence):
+            if re.search(rules["negate"], sentence):
                 continue
-            if c.get("author_association") in ("OWNER", "MEMBER", "COLLABORATOR"):
+            if c.get("author_association") in rules["team"]:
                 if re.search(stop, sentence):
                     instruction = ("hold", link, t)
                     continue
@@ -121,23 +131,27 @@ def comments(rows, at, since=None):
                         link,
                         t,
                     )
+    if stats is not None:
+        stats["withdrawn"] = len(withdrawn)
     return list(claims.values()), list(historical.values())[-3:], instruction, activity
 
 
 def pull(client, ref, full, number, at):
-    match = re.fullmatch(r"https://github.com/([\w.-]+/[\w.-]+)/pull/(\d+)", ref["html_url"])
+    match = re.fullmatch(
+        r"https://github\.com/([a-zA-Z0-9-]+/(?!\.{1,2}/)[\w.-]+)/pull/([1-9]\d*)", ref["html_url"]
+    )
     if not match:
         raise Failure("invalid PR")
     repo, n = match.groups()
     data, _ = client.get(f"/repos/{repo}/pulls/{n}")
-    if data["base"]["repo"]["private"]:
-        raise Failure("non-public PR")
+    if data["html_url"] != ref["html_url"] or data["base"]["repo"]["private"] is not False:
+        raise Failure("non-public or moved PR")
     body = clean(data.get("body"))
-    target = rf"(?:{re.escape(full)}#|https://github.com/{re.escape(full)}/issues/){number}\b"
+    target = rf"(?:{re.escape(full)}#|https://github\.com/{re.escape(full)}/issues/){number}\b"
     if repo.lower() == full.lower():
         target = rf"(?:{target}|#{number}\b)"
     linked = re.search(
-        rf"(?im)^\s*(?:[-*] )?(?:fix(?:es|ed)?|clos(?:e|es|ed)|resolv(?:e|es|ed))\s*:?[ \t]+{target}",
+        "(?im)" + rules["closing"] + target,
         body,
     )
     if data["state"] == "closed":
@@ -149,24 +163,7 @@ def pull(client, ref, full, number, at):
     return kind, data["html_url"], at, bool(data.get("draft"))
 
 
-messages = dict(
-    hold="Maintainer requested a pause",
-    release="Maintainer reopened availability",
-    work="Recent work claim",
-    work_label="A project label indicates assigned or ongoing work",
-    interest="Recent contributor interest",
-    old="Historical claim over 30 days old",
-    expired="Past claim outside freshness window",
-    linked="Open PR with a closing reference",
-    mention="Open PR reference, resolution unclear",
-    merged="Merged PR references this open issue. Review manually",
-    closed="Closed unmerged PR",
-    assigned="Current GitHub assignees",
-    blocked="Locked, excluded or blocked by label",
-    clear="No active claim or open PR detected",
-    missing="Evidence incomplete or expired",
-    unassigned="Assignment removed",
-)
+messages = rules["messages"]
 
 
 def status(issue, complete, signals, at):
@@ -230,7 +227,10 @@ def enrich(client, issue, full, at):
             raise Failure("comment count changed")
     if len({r["id"] for r in rows}) != issue["comments"]:
         raise Failure("incomplete comments")
-    claims, history, instruction, activity = comments(rows, at, since)
+    stats = {}
+    claims, history, instruction, activity = comments(rows, at, since, stats)
+    issue.update(stats)
+    observe(issue, rows, at)
     signals = claims + history + ([instruction] if instruction else [])
     if removed and not issue["assignees"]:
         signals.append(("unassigned", issue["url"], removed))
@@ -248,6 +248,10 @@ def enrich(client, issue, full, at):
             ref = event["source"]["issue"]
             if "pull_request" in ref:
                 refs[ref["html_url"]] = ref
+            elif not re.fullmatch(
+                r"https://github\.com/[\w-]+/[\w.-]+/issues/[1-9]\d*", ref.get("html_url", "")
+            ):
+                raise Failure("ambiguous timeline reference")
     for ref in refs.values():
         signals.append(pull(client, ref, full, issue["number"], at))
     issue.update(
@@ -256,4 +260,5 @@ def enrich(client, issue, full, at):
         activity=activity or issue["created"],
         unassigned=(removed or issue.get("unassigned")) if not issue["assignees"] else None,
     )
+    issue["prChecked"] = at if refs else None
     status(issue, True, signals, at)

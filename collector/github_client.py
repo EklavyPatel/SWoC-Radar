@@ -28,6 +28,7 @@ class Client:
         )
         if token := os.getenv("GITHUB_TOKEN"):
             self.session.headers["Authorization"] = f"Bearer {token}"
+        self.pulls = {}
         self.count = 0
         self.remaining = None
         self.budget = settings["requests"] if budget is None else budget
@@ -36,6 +37,8 @@ class Client:
     def get(self, url, kind=dict, redirects=3):
         if url.startswith("/"):
             url = API + url
+        if url in self.pulls and kind is dict:
+            return self.pulls[url]
         parsed = urlsplit(url)
         if (
             parsed.scheme != "https"
@@ -66,6 +69,8 @@ class Client:
                 if "X-RateLimit-Remaining" in r.headers:
                     self.remaining = int(r.headers["X-RateLimit-Remaining"])
                 if code == 304 and saved:
+                    if "/pulls/" in parsed.path and kind is dict:
+                        self.pulls[url] = (saved["data"], saved.get("next"))
                     return saved["data"], saved.get("next")
                 if code in (301, 302, 307, 308) and redirects:
                     return self.get(urljoin(url, r.headers["Location"]), kind, redirects - 1)
@@ -76,6 +81,8 @@ class Client:
                     nxt = r.links.get("next", {}).get("url")
                     if tag := r.headers.get("ETag"):
                         write(cache, dict(tag=tag, data=data, next=nxt))
+                    if "/pulls/" in parsed.path and kind is dict:
+                        self.pulls[url] = (data, nxt)
                     return data, nxt
                 if code == 401:
                     self.budget = 0

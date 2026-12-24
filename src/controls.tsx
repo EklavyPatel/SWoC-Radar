@@ -1,3 +1,4 @@
+import { flags } from "./features";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { motion } from "motion/react";
 import { X, Check, ArrowRight, Search, Sparkles } from "lucide-react";
@@ -23,7 +24,10 @@ export function Sheet({
     <dialog
       ref={ref}
       aria-label={title}
-      onCancel={close}
+      onCancel={(event) => {
+        event.stopPropagation();
+        close();
+      }}
       onClick={(e) => {
         if (e.target === ref.current) close();
       }}
@@ -71,6 +75,8 @@ export function toggle(list: string[], s: string) {
   return list.includes(s) ? list.filter((x) => x !== s) : [...list, s];
 }
 export function Preferences({
+  launch,
+  resume,
   profile,
   save,
   close,
@@ -80,6 +86,8 @@ export function Preferences({
   save: (p: Profile) => void;
   close: () => void;
   reset: () => void;
+  launch: (target: "first" | "profile", selection: Profile) => void;
+  resume: boolean;
 }) {
   const [p, set] = useState(profile),
     [step, go] = useState(0),
@@ -128,10 +136,28 @@ export function Preferences({
       </h2>
       {step === 0 ? (
         <>
+          {(flags.enableFirstContributionMode ||
+            flags.enableProfilePersonalization) && (
+            <div className="welcome">
+              {flags.enableFirstContributionMode && (
+                <button className="primary" onClick={() => launch("first", p)}>
+                  {resume ? "Resume first issue guide" : "Find my first issue"}
+                </button>
+              )}
+              {flags.enableProfilePersonalization && (
+                <button className="choice" onClick={() => launch("profile", p)}>
+                  Personalize with GitHub
+                </button>
+              )}
+            </div>
+          )}
           <p>
             Pick individual skills or start with a stack. You can adjust any
             selection.
           </p>
+          {flags.enableProfilePersonalization && (
+            <SkillOptions profile={p} save={set} />
+          )}
           <div className="row wrap presets">
             {Object.keys(stacks).map((key) => (
               <button
@@ -228,5 +254,57 @@ export function Preferences({
         Reset local data
       </button>
     </Sheet>
+  );
+}
+
+export function SkillOptions({
+  profile: p,
+  save,
+}: {
+  profile: Profile;
+  save: (p: Profile) => void;
+}) {
+  return (
+    <details className="learning">
+      <summary>Preferred, learning and excluded skills</summary>
+      {(["preferred", "learning", "avoid"] as const).map((field, index) => {
+        const label = ["Prefer", "Learning", "Avoid"][index],
+          selected = p[field] || [];
+        return (
+          <div key={field}>
+            <h3>{label}</h3>
+            <Select
+              name={label + " technology"}
+              options={[
+                "Add technology",
+                ...tech.filter((t) => !selected.includes(t)),
+              ]}
+              value="Add technology"
+              set={(s) => {
+                if (!tech.includes(s)) return;
+                const next = { ...p };
+                for (const f of ["preferred", "learning", "avoid"] as const)
+                  next[f] =
+                    f === field
+                      ? [...selected, s]
+                      : (p[f] || []).filter((x) => x !== s);
+                save(next);
+              }}
+            />
+            <div className="row wrap">
+              {selected.map((t) => (
+                <button
+                  className="choice"
+                  key={t}
+                  onClick={() => save({ ...p, [field]: toggle(selected, t) })}
+                >
+                  {t} ×
+                </button>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </details>
   );
 }

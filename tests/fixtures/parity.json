@@ -1,0 +1,38 @@
+[
+  [
+    "Can I work on this?",
+    "interest"
+  ],
+  [
+    "I am working on this",
+    "work"
+  ],
+  [
+    "Please unassign me",
+    null
+  ],
+  [
+    "I am not working on this",
+    null
+  ],
+  [
+    "> I am working on this",
+    null
+  ],
+  [
+    "`Please assign me`",
+    null
+  ],
+  [
+    "Working on a solution",
+    "work"
+  ],
+  [
+    "I\u2019d love to work on this.",
+    "interest"
+  ],
+  [
+    "Can someone reproduce?",
+    null
+  ]
+]

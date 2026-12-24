@@ -1,5 +1,7 @@
 # Heuristic match score
 
+The V2 default uses the [seven-part model](v2/recommendation-engine.md). The following V1 formula remains available as a fallback.
+
 The score is a ranking aid out of 100. It does not predict acceptance.
 
 | Component | Rule |

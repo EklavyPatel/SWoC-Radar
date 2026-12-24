@@ -1,3 +1,4 @@
+import { flags } from "./features";
 import { useMemo, useState, type ReactNode } from "react";
 import {
   Bell,
@@ -381,6 +382,13 @@ export function Tools({
       ],
     ),
   ];
+  if (flags.enableFirstContributionMode)
+    commands.push([
+      local.draft ? "Resume first issue guide" : "Find my first issue",
+      () => show("first"),
+    ]);
+  if (flags.enableProfilePersonalization)
+    commands.push(["Personalize with GitHub", () => show("profile")]);
   if (!page) commands.unshift(["Share search", () => show("share")]);
   const cards = (items: Row[]) => (
     <>
@@ -399,7 +407,8 @@ export function Tools({
   const items = compare
     .map((id) => rows.find((r) => r.i.id === id))
     .filter((r): r is Result => !!r);
-  const picks = modal === "daily" && data ? daily(rows, data.at) : [];
+  const picks =
+    modal === "daily" && data ? daily(rows, data.at, local.profile.avoid) : [];
   return (
     <Sheet close={close} title={titles[modal]}>
       <div className={"toolSheet " + modal}>

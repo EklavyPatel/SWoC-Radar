@@ -77,6 +77,20 @@ const project = z.object({
   stack: list,
   scanned: time.nullish(),
   active: bool,
+  response: z
+    .object({
+      eligible: num,
+      sampled: num,
+      responded: num,
+      minimum: num.min(10),
+      start: str,
+      end: str,
+      rate: z.number().min(0).max(1).optional(),
+      medianHours: z.number().nonnegative().optional(),
+      latest: time.optional(),
+    })
+    .optional()
+    .catch(undefined),
 });
 const issue = z.object({
   id: num,
@@ -85,6 +99,8 @@ const issue = z.object({
   title: str,
   url: github,
   description: str,
+  truncated: bool.optional(),
+  locked: bool.optional(),
   updated: time,
   created: time,
   activity: time,
@@ -92,6 +108,9 @@ const issue = z.object({
   verified: time.nullable(),
   complete: bool,
   stale: bool,
+  prChecked: time.nullish(),
+  withdrawn: num.optional(),
+  teamReply: bool.optional(),
   competition: num.nullable(),
   unassigned: time.nullable(),
   labels: list,
@@ -100,6 +119,7 @@ const issue = z.object({
   assignees: list,
   comments: num,
   skills: list,
+  skillLabels: list.optional(),
   difficulty: str,
   reason: str,
   status: z.enum(statuses),
@@ -112,6 +132,7 @@ export const schema = z
     id: str,
     at: time,
     hours: num,
+    prHours: num.optional(),
     issues: z.array(issue),
     repos: z.array(project),
     closed: z.record(str, time),
@@ -131,6 +152,13 @@ export const schema = z
           event: z.enum(["push", "schedule", "workflow_dispatch"]),
         })
         .optional(),
+      reused: num.optional(),
+      attempts: num.optional(),
+      prRenewed: num.optional(),
+      checkErrors: num.optional(),
+      deferred: num.optional(),
+      stale: num.optional(),
+      stopReason: str.optional(),
       requests: num,
       stars: num.optional(),
     }),
@@ -146,7 +174,11 @@ export const schema = z
       d.coverage.checked + d.coverage.pending === d.coverage.indexed
     );
   });
-export type Issue = z.infer<typeof issue>;
+export type Issue = z.infer<typeof issue> & {
+  liveClosed?: boolean;
+  snapshotStatus?: string;
+  snapshotVerified?: string | null;
+};
 export type Project = z.infer<typeof project>;
 export type Data = z.infer<typeof schema>;
 const prefs = z.object({
@@ -155,9 +187,19 @@ const prefs = z.object({
   interests: list,
   difficulty: str,
   uncertain: bool,
+  prioritize: bool.optional().catch(false),
+  learning: list.optional().catch([]),
+  avoid: list.optional().catch([]),
+  preferred: list.optional().catch([]),
+  imported: list.optional().catch([]),
 });
 export type Profile = z.infer<typeof prefs>;
 const local = z.object({
+  simple: bool.optional().catch(false),
+  draft: z
+    .object({ profile: prefs, step: num.max(4), time: str })
+    .optional()
+    .catch(undefined),
   profile: prefs,
   light: bool,
   done: bool,
@@ -200,7 +242,27 @@ export const demo = import.meta.env.MODE === "demo";
 export const key = demo ? "radar-demo" : "radar-v1";
 export function restore() {
   try {
-    return local.parse(JSON.parse(localStorage.getItem(key) || ""));
+    const raw = localStorage.getItem(key);
+    if (!raw) return initial;
+    let value: unknown;
+    try {
+      value = JSON.parse(raw);
+    } catch {
+      value = null;
+    }
+    const parsed = local.safeParse(value);
+    if (parsed.success) return parsed.data;
+    // Retain the original before the app writes recovered fields back.
+    const recovery = key + "-recovery";
+    if (!localStorage.getItem(recovery)) localStorage.setItem(recovery, raw);
+    if (!value || typeof value !== "object") return initial;
+    const result = { ...initial };
+    for (const [name, validator] of Object.entries(local.shape)) {
+      const field = validator.safeParse(Reflect.get(value, name));
+      if (field.success && field.data !== undefined)
+        Object.assign(result, { [name]: field.data });
+    }
+    return result;
   } catch {
     return initial;
   }
@@ -237,10 +299,17 @@ export const ago = (t?: string | null) =>
       : days(t) >= 1 / 24
         ? Math.floor(days(t) * 24) + "h ago"
         : Math.floor(days(t) * 1440) + "m ago";
-export function safe(i: Issue, hours: number): Issue {
+export function safe(i: Issue, hours: number, prHours = hours): Issue {
+  if (i.locked && !i.assignees.length) i = { ...i, status: "BLOCKED" };
   if (i.assignees.length && i.status !== "ASSIGNED")
     i = { ...i, status: "ASSIGNED" };
-  if (i.complete && !i.stale && i.verified && days(i.verified) * 24 < hours)
+  if (
+    i.complete &&
+    !i.stale &&
+    i.verified &&
+    (!i.prChecked || days(i.prChecked) * 24 < prHours) &&
+    days(i.verified) * 24 < hours
+  )
     return i;
   return {
     ...i,

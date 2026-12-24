@@ -1,3 +1,8 @@
+import { overlay } from "./overlay";
+import type { Verification } from "./verify";
+import { Responses } from "./Responses";
+import { competition } from "./competition";
+
 import { Mark } from "./Radar";
 import {
   Bookmark,
@@ -28,9 +33,20 @@ import {
   type Local,
 } from "./data";
 import { Sheet, Select } from "./controls";
-import { score, names, caps } from "./score";
-import { useState, memo } from "react";
+import {
+  recommend,
+  score,
+  names,
+  caps,
+  capsV2,
+  namesV2,
+  unavailable,
+} from "./score";
+import { flags } from "./features";
+import { useState, memo, lazy, Suspense } from "react";
 
+const Live = lazy(() => import("./live"));
+const Markdown = lazy(() => import("./Markdown"));
 export const icons = [
   CheckCircle2,
   Hand,
@@ -42,12 +58,13 @@ export const icons = [
 ];
 const checklist = [
   "Read the full GitHub issue",
+  "Review the repository",
   "Check the latest assignment status",
   "Review existing pull requests",
   "Read CONTRIBUTING.md",
   "Confirm SWoC eligibility",
   "Follow the maintainer’s assignment process",
-  "Understand the task before requesting it",
+  "Understand the expected changes before requesting it",
 ];
 export type Row = {
   i: Issue;
@@ -65,6 +82,7 @@ type Props = Row & {
   tracking?: boolean;
 };
 export function Badge({ i }: { i: Issue }) {
+  if (i.liveClosed) return <span className="badge">Closed · GitHub</span>;
   const index = statuses.indexOf(i.status),
     Icon = icons[index];
   return (
@@ -75,9 +93,9 @@ export function Badge({ i }: { i: Issue }) {
   );
 }
 export const IssueCard = memo(function IssueCard({
-  i,
+  i: source,
   p,
-  rank,
+  rank: originalRank,
   change,
   local,
   update,
@@ -88,6 +106,9 @@ export const IssueCard = memo(function IssueCard({
   toggleCompare,
 }: Props) {
   const [detail, open] = useState("");
+  const [observation, observed] = useState<Verification>();
+  const i = detail && observation ? overlay(source, observation) : source;
+  const rank = i === source ? originalRank : recommend(i, p, local.profile);
   const saved = !!local.bookmarks[i.id],
     tracked = local.tracker[i.id],
     ref = { title: i.title, url: i.url };
@@ -123,23 +144,47 @@ export const IssueCard = memo(function IssueCard({
       Open on GitHub <ArrowUpRight />
     </a>
   );
-  const tags = (
+  const crowd = competition(i);
+  const tags = (expanded: boolean) => (
     <div className="row wrap tags">
       <Badge i={i} />
       <span className={"difficulty " + i.difficulty}>
         <Signal />
         {i.difficulty}
       </span>
-      {i.skills.slice(0, 4).map((s) => (
+      {flags.enableCompetitionIntelligence && expanded && (
+        <span title="Recent interest, work claims and public PRs">
+          Competition · {crowd.grade}
+        </span>
+      )}
+      {i.skills.slice(0, 3).map((s) => (
         <span key={s}>{s}</span>
       ))}
       <span className={i.program.length ? "program" : ""}>
-        {i.excluded ? "SWoC excluded" : i.program.join(", ") || "No SWoC label"}
+        {i.excluded
+          ? "SWoC excluded"
+          : flags.enableEligibility
+            ? i.program.length
+              ? "SWoC labelled"
+              : "Eligibility unconfirmed"
+            : i.program.join(", ") || "No SWoC label"}
       </span>
     </div>
   );
   const personal = tracked ? (
     <div className="tracking">
+      {flags.enableWorkspaceV2 && (
+        <div className="stageProgress">
+          <strong>My progress · {tracked.stage}</strong>
+          {stages.slice(0, -1).includes(tracked.stage) && (
+            <progress
+              aria-label="Personal contribution stage"
+              max={6}
+              value={stages.indexOf(tracked.stage) + 1}
+            />
+          )}
+        </div>
+      )}
       <div className="row spread">
         <Select
           name="Personal stage"
@@ -214,12 +259,33 @@ export const IssueCard = memo(function IssueCard({
         Issue matches {rank.specific.join(", ") || "none selected"} · Project
         matches {rank.general.join(", ") || "none selected"}
       </p>
+      {flags.enableRecommendationV2 && (
+        <p>
+          {unavailable(i) ? (
+            "Unavailable for recommendations. Match points are disabled."
+          ) : (
+            <>
+              Evidence confidence · {i.confidence}.{" "}
+              {(!flags.enableMaintainerInsights ||
+                p.response?.rate === undefined) &&
+                "No project sample used · neutral response score."}{" "}
+              {i.skills.some((t) => local.profile.learning?.includes(t)) &&
+                "Includes a learning interest."}{" "}
+              Skill evidence comes from issue labels and text before the wider
+              stack.
+            </>
+          )}
+        </p>
+      )}
       {rank.parts.map((v, k) => (
         <div className="breakdown" key={k}>
-          {names[k]}
-          <progress value={v} max={caps[k]} />
+          {(flags.enableRecommendationV2 ? namesV2 : names)[k]}
+          <progress
+            value={v}
+            max={(flags.enableRecommendationV2 ? capsV2 : caps)[k]}
+          />
           <span>
-            {v}/{caps[k]}
+            {v}/{(flags.enableRecommendationV2 ? capsV2 : caps)[k]}
           </span>
         </div>
       ))}
@@ -293,11 +359,11 @@ export const IssueCard = memo(function IssueCard({
           {i.description
             .replace(/!\[[^\]]*\]\([^)]+\)/g, "")
             .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-            .replace(/(^|\s)[#>*_]+|\*\*/g, " ")
+            .replace(/(^|\s)[#>]+|\*\*|`/g, " ")
             .trim() || "No description provided."}
         </p>
       )}
-      {tags}
+      {tags(false)}
       {saved && i.assignees.length > 0 && (
         <p className="s1">
           This saved issue has a GitHub assignee. Check before starting.
@@ -340,24 +406,74 @@ export const IssueCard = memo(function IssueCard({
             {p.full} · #{i.number}
           </a>
           <h2>{i.title}</h2>
-          {tags}
+          {tags(true)}
           <p>
-            Confirm availability and program rules on GitHub before starting.
+            Check project guidelines and confirm availability on GitHub.{" "}
+            {i.program.length > 0 && "Program labels · " + i.program.join(", ")}
           </p>
           <div className="row wrap">
             {github}
             {save}
             {!tracked && personal}
           </div>
+          {flags.enableLiveVerification && (
+            <Suspense fallback="Preparing verification…">
+              <Live i={source} repo={p.full} observed={observed} />
+            </Suspense>
+          )}
           {detail === "why" ? why : evidence}
           <section>
             <h3>Issue summary</h3>
-            <p>{i.description || "No description provided."}</p>
+            {flags.enableImprovedMarkdown ? (
+              <Suspense fallback={<p>Loading description…</p>}>
+                <Markdown body={i.description} />
+                {i.truncated !== false && (
+                  <a href={i.url} target="_blank" rel="noreferrer">
+                    Snapshot excerpt · Read full issue on GitHub ↗
+                  </a>
+                )}
+              </Suspense>
+            ) : (
+              <p>{i.description || "No description provided."}</p>
+            )}
             <p>Issue skills · {i.skills.join(", ") || "Unspecified"}</p>
             <p>Project technologies · {p.skills.join(", ") || "Unspecified"}</p>
             <p>Labels · {i.labels.join(", ") || "None"}</p>
           </section>
           {detail === "why" ? evidence : why}
+          {flags.enableCompetitionIntelligence && (
+            <section>
+              <h3>Competition · {crowd.grade}</h3>
+              {i.complete && i.competition !== null ? (
+                <>
+                  <p>
+                    {i.competition} recent contributors · {crowd.work} active
+                    work claims · {crowd.pulls} open PR references
+                  </p>
+                  <p>
+                    Withdrawals · {i.withdrawn ?? "Not measured"} · Project-team
+                    reply ·{" "}
+                    {i.teamReply === undefined
+                      ? "Not measured"
+                      : i.teamReply
+                        ? "Observed"
+                        : "None observed"}
+                  </p>
+                  {crowd.recent && (
+                    <p>Latest active signal · {ago(crowd.recent)}</p>
+                  )}
+                </>
+              ) : (
+                <p>Discussion or PR evidence is incomplete.</p>
+              )}
+              <p>
+                Recent requests count once per person. Work claims and open PRs
+                carry more weight. See the linked evidence above. Low interest
+                does not guarantee assignment.
+              </p>
+            </section>
+          )}
+          <Responses project={p} />
           {tracked && personal}
           <h3>Before you contribute</h3>
           {p.guide && (

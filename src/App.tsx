@@ -1,8 +1,13 @@
+import { Responses } from "./Responses";
+import { LiveSync, overlay } from "./overlay";
+import type { Verification } from "./verify";
 import { matching, decode } from "./discovery";
 import { Tools, ToolBar, useInbox } from "./Tools";
 import { Filters, ActiveFilters, blank, sorts } from "./Filters";
 import { Skyline, Overview, Sidebar, ProjectRadar } from "./Radar";
 import {
+  lazy,
+  Suspense,
   useDeferredValue,
   useCallback,
   useEffect,
@@ -56,10 +61,16 @@ import {
   tech,
   type Data,
   type Local,
+  type Profile,
 } from "./data";
-import { score, types } from "./score";
+import { priority, diversify } from "./diversity";
+import { flags } from "./features";
+import { recommend, types, capsV2, namesV2, caps, names } from "./score";
 import { IssueCard } from "./issue";
 import { Preferences, Sheet, Select } from "./controls";
+
+const FirstIssue = lazy(() => import("./FirstIssue"));
+const ProfileReview = lazy(() => import("./ProfileReview"));
 
 const nav = ["Discover", "Projects", "Saved", "Tracker", "About"],
   symbols = [Compass, FolderGit2, Bookmark, Columns3, Info];
@@ -120,12 +131,23 @@ export default function App() {
     nav.findIndex((s) => "/" + s.toLowerCase() === pathname),
   );
   const profile = local.profile;
+  const [setup, setSetup] = useState<Profile>();
+  useEffect(() => {
+    if (!["prefs", "first", "profile"].includes(modal)) setSetup(undefined);
+  }, [modal]);
   const [suggestion, setSuggestion] = useState("");
   useEffect(() => {
     if (modal !== "prefs") setSuggestion("");
   }, [modal]);
   useEffect(() => {
     function shortcuts(e: KeyboardEvent) {
+      if (
+        e.isComposing ||
+        (e.target instanceof HTMLElement &&
+          (e.target.isContentEditable ||
+            e.target.matches("input,select,textarea")))
+      )
+        return;
       if (
         (e.metaKey || e.ctrlKey) &&
         e.key.toLowerCase() === "k" &&
@@ -139,9 +161,7 @@ export default function App() {
         e.metaKey ||
         e.altKey ||
         e.ctrlKey ||
-        document.querySelector("dialog[open]") ||
-        (e.target instanceof HTMLElement &&
-          e.target.matches("input,select,textarea,[contenteditable]"))
+        document.querySelector("dialog[open]")
       )
         return;
       if (e.key === "/") {
@@ -229,16 +249,22 @@ export default function App() {
     more(20);
     window.scrollTo(0, 0);
   }, [pathname, search]);
-  const rows = useMemo(() => {
+  const [checks, setChecks] = useState<Record<number, Verification>>({});
+  const sync = useCallback(
+    (id: number, result: Verification) =>
+      setChecks((old) => ({ ...old, [id]: result })),
+    [],
+  );
+  const indexed = useMemo(() => {
     const projects = new Map(data?.repos.map((p) => [p.id, p]));
     return (
       data?.issues.map((raw) => {
-        const i = safe(raw, data.hours),
+        const i = raw,
           p = projects.get(i.repo)!;
         const categories = types(i);
         const text = [
           i.title,
-          i.description,
+          i.description.replace(/[`~>]/g, " "),
           p.project,
           p.full,
           ...p.skills,
@@ -255,13 +281,26 @@ export default function App() {
           p,
           text,
           categories,
-          rank: score(i, p, profile, categories),
-          change: changes(i, baseline),
         };
       }) || []
     );
-    // Time-sensitive evidence and freshness are recomputed every minute.
-  }, [data, profile, baseline, tick]);
+  }, [data]);
+  const rows = useMemo(
+    () =>
+      indexed.map((r) => {
+        const i = overlay(
+          safe(r.i, data!.hours, data!.prHours),
+          checks[r.i.id],
+        );
+        return {
+          ...r,
+          i,
+          rank: recommend(i, r.p, profile, r.categories),
+          change: changes(i, baseline),
+        };
+      }),
+    [indexed, data, checks, profile, baseline, tick],
+  );
   const [compare, choose] = useState<number[]>([]);
   const toggleCompare = useCallback(
     (id: number) =>
@@ -292,7 +331,14 @@ export default function App() {
     }
     return { projects, counts, ids };
   }, [rows]);
-  const checked = rows.reduce((n, r) => n + Number(r.i.complete), 0);
+  const checked = useMemo(
+    () =>
+      data?.issues.reduce(
+        (n, i) => n + Number(safe(i, data.hours, data.prHours).complete),
+        0,
+      ) ?? 0,
+    [data, tick],
+  );
   const pick = (repo: string) => {
     filter({ ...blank, repo, status: ["LIKELY_AVAILABLE"], quick: 2 });
     show("");
@@ -303,8 +349,9 @@ export default function App() {
   const results = useMemo(() => {
     const f = deferred;
     if (page === 1 || page === 4) return [];
-    return matching(rows, f, local, page).sort((a, b) => {
-      let difference = b.rank.total - a.rank.total;
+    const sorted = matching(rows, f, local, page).sort((a, b) => {
+      let difference =
+        priority(b, profile.prioritize) - priority(a, profile.prioritize);
       switch (f.sort) {
         case sorts[1]:
           difference = b.i.created.localeCompare(a.i.created);
@@ -326,10 +373,12 @@ export default function App() {
         a.i.id - b.i.id
       );
     });
+    return !page && f.sort === sorts[0] && f.repo === blank.repo
+      ? diversify(sorted, profile.prioritize)
+      : sorted;
   }, [
     rows,
     q,
-
     page,
     deferred,
     page === 2 || deferred.quick === 6 ? local.bookmarks : null,
@@ -337,6 +386,36 @@ export default function App() {
     profile,
   ]);
 
+  const picks = useMemo(() => {
+    if (
+      !flags.enableWorkspaceV2 ||
+      page ||
+      compact ||
+      deferred.quick ||
+      q ||
+      deferred.sort !== sorts[0] ||
+      deferred.repo !== blank.repo ||
+      (!profile.skills.length && !profile.interests.length)
+    )
+      return [];
+    const projects = new Set<number>();
+    return results
+      .slice(0, 10)
+      .filter((r) => {
+        if (
+          !r.rank.specific.length ||
+          !r.i.complete ||
+          r.i.status !== "LIKELY_AVAILABLE" ||
+          r.i.excluded ||
+          r.rank.total < 55 ||
+          projects.has(r.p.id)
+        )
+          return false;
+        projects.add(r.p.id);
+        return true;
+      })
+      .slice(0, 3);
+  }, [results, page, compact, deferred, q, profile]);
   const coverage = data
     ? { ...data.coverage, checked, pending: rows.length - checked }
     : undefined;
@@ -353,6 +432,11 @@ export default function App() {
       setSuggestion={setSuggestion}
       repos={repoNames}
       counts={grouped.counts}
+      simple={flags.enableAdvancedFilters && !!local.simple}
+      mode={(simple) => update({ simple })}
+      prioritize={() =>
+        update({ profile: { ...profile, prioritize: !profile.prioritize } })
+      }
     />
   );
   const projects = data?.repos.filter(
@@ -392,15 +476,24 @@ export default function App() {
         </p>
         <h3>Personalized ranking</h3>
         <p>
-          Up to 35 points for skills and interests, 25 for difficulty, 20 for
-          availability, 10 for freshness, 5 for clarity and 5 for low
-          competition. These are heuristic scores. By default we hide assigned,
-          blocked, ongoing and linked issues. Select a status to include them.
+          {(flags.enableRecommendationV2 ? namesV2 : names)
+            .map(
+              (name, k) =>
+                name +
+                " · " +
+                (flags.enableRecommendationV2 ? capsV2 : caps)[k],
+            )
+            .join(", ")}
+          . These are heuristic scores. By default we hide assigned, blocked,
+          ongoing and linked issues. Select a status to include them.
         </p>
         <h3>Privacy</h3>
         <p>
           Preferences, bookmarks and tracker notes stay in this browser. No
-          account or analytics. Reset local data from Preferences.
+          account or analytics. Reset local data from Preferences.{" "}
+          {(flags.enableProfilePersonalization ||
+            flags.enableLiveVerification) &&
+            "Optional public lookups send the requested profile or issue path directly to GitHub only when you ask."}
         </p>
       </div>
     );
@@ -446,6 +539,7 @@ export default function App() {
                   likely available ·{" "}
                   {issues.filter((r) => !r.i.complete).length} unchecked
                 </p>
+                <Responses project={p} />
                 <p>
                   {p.active ? "Last scan " + ago(p.scanned) : "Inactive"} ·{" "}
                   {p.source}
@@ -661,19 +755,49 @@ export default function App() {
               </div>
             </div>
           </div>
-          {results.slice(0, limit).map((r) => (
-            <IssueCard
-              key={r.i.id}
-              {...r}
-              compact={compact}
-              tracking={page === 3}
-              comparing={compare.includes(r.i.id)}
-              full={compare.length >= 3}
-              toggleCompare={toggleCompare}
-              local={local}
-              update={update}
-            />
-          ))}
+          {!!picks.length && (
+            <div className="topPicks">
+              <h2>
+                <Sparkles />
+                Top picks for you
+              </h2>
+              {picks.map((r) => (
+                <div key={r.i.id}>
+                  <p className="pickReason">
+                    {r.rank.specific.join(", ")} · {r.i.difficulty} ·{" "}
+                    {r.rank.parts[0]} skill points
+                  </p>
+                  <IssueCard
+                    {...r}
+                    local={local}
+                    compact={false}
+                    tracking={false}
+                    comparing={compare.includes(r.i.id)}
+                    full={compare.length >= 3}
+                    toggleCompare={toggleCompare}
+                    update={update}
+                  />
+                </div>
+              ))}
+              {results.length > picks.length && <h3>More matches</h3>}
+            </div>
+          )}
+          {results
+            .slice(0, limit)
+            .filter((r) => !picks.includes(r))
+            .map((r) => (
+              <IssueCard
+                key={r.i.id}
+                {...r}
+                compact={compact}
+                tracking={page === 3}
+                comparing={compare.includes(r.i.id)}
+                full={compare.length >= 3}
+                toggleCompare={toggleCompare}
+                local={local}
+                update={update}
+              />
+            ))}
           {!results.length && (
             <div className="panel empty">
               <CircleDot />
@@ -727,7 +851,7 @@ export default function App() {
       </div>
     );
   return (
-    <>
+    <LiveSync.Provider value={sync}>
       <header>
         <div className="container row spread">
           <a href="#/" className="brand row">
@@ -835,7 +959,10 @@ export default function App() {
         {!data && !error ? (
           <div className="loading" role="status">
             <Radar />
-            Loading snapshot…
+            Loading snapshot…{" "}
+            {flags.enableWorkspaceV2 && (
+              <span className="skeleton" aria-hidden="true" />
+            )}
             <div />
             <div />
           </div>
@@ -863,9 +990,48 @@ export default function App() {
         estimated from public GitHub information. Always confirm on GitHub
         before starting work.
       </footer>
+      <Suspense fallback={<p role="status">Opening…</p>}>
+        {flags.enableFirstContributionMode && modal === "first" && (
+          <FirstIssue
+            rows={rows}
+            local={setup ? { ...local, profile: setup } : local}
+            update={update}
+            close={() => show("")}
+          />
+        )}
+        {flags.enableProfilePersonalization && modal === "profile" && (
+          <Sheet
+            title="Personalize with GitHub"
+            close={() => show(setup ? "prefs" : "")}
+          >
+            <ProfileReview
+              profile={setup ?? profile}
+              save={(p) => {
+                update({ profile: p, done: true });
+                show("");
+                filter(blank);
+                location.hash = "/";
+              }}
+            />
+          </Sheet>
+        )}
+      </Suspense>
       {modal === "prefs" && (
         <Preferences
-          profile={suggestion ? { ...profile, skills: [suggestion] } : profile}
+          resume={!!local.draft}
+          launch={(target, selection) => {
+            setSetup(selection);
+            show(target);
+          }}
+          profile={
+            setup ??
+            (suggestion
+              ? {
+                  ...profile,
+                  skills: [...new Set([...profile.skills, suggestion])],
+                }
+              : profile)
+          }
           close={() => {
             show("");
             update({ done: true });
@@ -878,6 +1044,12 @@ export default function App() {
           }}
           reset={() => {
             if (confirm("Remove all preferences, saved issues and notes?")) {
+              try {
+                localStorage.removeItem(key + "-recovery");
+              } catch {
+                warn(true);
+              }
+              setChecks({});
               setLocal(initial);
               choose([]);
               baselineSet(null);
@@ -981,6 +1153,14 @@ export default function App() {
             projects. Indexed {coverage.indexed} issues. Checked{" "}
             {coverage.checked} deeply. Awaiting analysis · {coverage.pending}.
           </p>
+          {flags.enableImprovedCoverage && coverage.attempts !== undefined && (
+            <p>
+              Last run · {coverage.attempts} checks attempted ·{" "}
+              {coverage.reused} reused · {coverage.prRenewed} PR renewals ·{" "}
+              {coverage.checkErrors} errors · {coverage.deferred} deferred ·{" "}
+              {coverage.stale} stale. Stopped at {coverage.stopReason}.
+            </p>
+          )}
           <p>
             Failed inventory scans ·{" "}
             {coverage.failed.join(", ") || "None recorded"}
@@ -1005,6 +1185,6 @@ export default function App() {
           </p>
         </Sheet>
       )}
-    </>
+    </LiveSync.Provider>
   );
 }

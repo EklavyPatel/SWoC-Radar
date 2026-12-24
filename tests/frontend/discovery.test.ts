@@ -36,6 +36,9 @@ it("selects fresh diverse picks and skips stale removals", () => {
     change: "",
   }));
   const picks = daily(rows, data.at);
+  expect(daily(rows, data.at, ["Python"]).some((r) => r.i.id === 100)).toBe(
+    false,
+  );
   expect(picks.map((r) => r.i.id)).toEqual([101, 100]);
   expect(unassigned(rows[1])).toBe(true);
   rows[1].i.assignees = ["test"];

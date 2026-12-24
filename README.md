@@ -12,6 +12,16 @@ Finding an unclaimed issue during Social Winter of Code can mean visiting dozens
 
 These screenshots show the public site on 24 December 2026. Counts change with every refresh. The original fixture walkthrough lives separately in [submission/screenshots](submission/screenshots).
 
+## What’s new in V2
+
+The screenshots above document the earlier release. Open **Preferences** or the **command palette** to use the new setup tools. Try `npm run demo` for a separate demonstration inventory or follow the real collection steps below.
+
+- **Find my first issue** builds a shortlist of up to five checked beginner opportunities. Save the draft, change interests or start again. Time preferences use explicit estimates only.
+- **Personalize with GitHub** reads public project metadata on demand. Review suggestions before merging or replacing skills. An observed language does not prove expertise. [Profile review](docs/v2/profile-personalization.md) covers sampling and disconnect.
+- **Check availability now** compares one fresh GitHub observation with the scheduled snapshot. [Verification](docs/v2/live-verification.md) and profile review share a browser queue capped at 32 requests per hour per instance, subject to lower upstream limits. GitHub sees the requested account or issue path. No token, background polling or profile upload.
+- **Top picks** and [ranking](docs/v2/recommendation-engine.md) consider skill fit, difficulty, availability, [competition](docs/v2/competition-analysis.md), [team replies](docs/v2/maintainer-insights.md), freshness and clarity. Confidence describes evidence quality. Explicit SWoC labels can receive priority but never guarantee credit.
+- Simple and advanced filters, code-preserving Markdown and personal tracker progress work on phones and desktops. Read [compatibility](docs/v2/data-compatibility.md), [flags](docs/v2/feature-flags.md) and [deployment](docs/deployment.md).
+
 ## Find an issue
 
 Choose your stack in Preferences or start with a suggested skill. The project radar ranks projects by the number of likely available issues. Select a dot or project name to explore those issues. On smaller screens open Project radar from the feed.
@@ -86,7 +96,7 @@ python -m collector.main --refresh --render
 
 - Search title, repository, issue number, labels, description and technologies. Narrow results by skill, difficulty, age, eligibility label, evidence completeness, competition or score. The default view excludes active work, assignments, blocked issues and linked open PRs. Include all statuses to inspect those.
 - Inspect the public evidence before starting. Assignment requests indicate interest. Verified current assignees, explicit work, blocking labels and open closing references carry different meanings. Incomplete evidence never earns a green badge. See [availability rules](docs/availability-rules.md).
-- Skills and interests in the issue weigh more than the project stack. Difficulty, availability, freshness, clarity and competition complete a 100-point heuristic. Inspect every component in [scoring](docs/scoring.md).
+- Skills and interests in the issue weigh more than the project stack. Difficulty, availability, freshness, clarity, competition and optional project response evidence complete a 100-point heuristic. Inspect every component in [scoring](docs/scoring.md).
 - Save references, export JSON and track personal progress in seven stages. Tracker states and notes stay on this device. Open Preferences to reset stored data. Changes since the last loaded snapshot are shown separately from creation dates.
 - Review project counts and coverage. A SWoC label does not guarantee program credit. Always check the repository rules.
 
@@ -124,8 +134,8 @@ npm test -- --reporter=verbose
 npx playwright install --with-deps chromium
 npm run build:demo
 npm run e2e
-npm run build -- --base=/swoc-radar/
-PAGES_BASE=/swoc-radar/ SMOKE=1 npm run e2e -- --grep 'production smoke'
+npm run build -- --base=/SWoC-Radar/
+PAGES_BASE=/SWoC-Radar/ SMOKE=1 npm run e2e -- --grep 'production smoke'
 ```
 
 The production smoke test requires a collected snapshot. The lint command resolves pinned ESLint and TypeScript parser versions through npm exec. Playwright intercepts local assets and outgoing test links. Use `npm run build` for a root deployment. After real collection, `npm run offline` creates dist-local/SWoC-Radar.html for viewing a frozen copy without a server. File URL storage varies by browser. Rebuild to refresh this copy.
@@ -136,7 +146,7 @@ CI runs credential-free checks. Refresh Radar runs on application changes to mai
 
 ## Privacy and limitations
 
-No analytics, registration, automatic comments or assignment requests. Issue text renders as text. Never share state/cache, tokens, local notes or .env files. Public snapshots contain issue excerpts, relevant links and public assignee logins. Private or offline work may be invisible. English rules can miss indirect claims, ambiguous PR references and repository-specific conventions. Stale records and unscanned projects need manual verification. An unavailable snapshot displays recovery guidance.
+No analytics, registration, automatic comments or assignment requests. Issue Markdown renders through an allowlist of React elements. Raw HTML and automatic image loads are disabled. Never share state/cache, tokens, local notes or .env files. Public snapshots contain issue excerpts, relevant links and public assignee logins. Private or offline work may be invisible. English rules can miss indirect claims, ambiguous PR references and repository-specific conventions. Stale records and unscanned projects need manual verification. An unavailable snapshot displays recovery guidance.
 
 ## Development history
 

@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "team": [
+    "OWNER",
+    "MEMBER",
+    "COLLABORATOR"
+  ],
+  "withdraw": "no longer working|unassign me|someone else can take|cannot continue|can.t continue|dropping this|withdraw|not working on this anymore",
+  "interest": "^/assign(?:\\s+me)?[.!]?$|\\bi(?: would|'d) (?:love|be happy) to (?:work|take|contribute|pick|help|fix)|\\bi(?: am|'m) interested in (?:this|the issue)|(?:could|can|would) you (?:please )?assign (?:it|this issue) to me|(?:can|may|could) i (?:work|take|contribute|be assigned)|assign (?:this (?:issue )?to )?me|i(?: would|.d) like to (?:contribute|work|take)|interested in (?:working|taking|contributing)|i want to work",
+  "work": "\\bi(?: have|'ve) (?:already )?(?:started|implemented|opened a pr|submitted a pr)|\\bi(?: am|'m) (?:currently )?implementing|i(?: am|.m) (?:currently )?working|i (?:have )?started (?:implementing|working)|i(?: will|.ll) submit a (?:pr|pull request)|i (?:have )?(?:already )?fixed this locally|^working on (?:a solution|this)|^opening a pr",
+  "stop": "(?:this|issue) is (?:currently )?(?:blocked|reserved)|please wait before starting|no longer accepting contributions",
+  "release": "issue is open again|anyone can work on this",
+  "messages": {
+    "hold": "Maintainer requested a pause",
+    "release": "Maintainer reopened availability",
+    "work": "Recent work claim",
+    "work_label": "A project label indicates assigned or ongoing work",
+    "interest": "Recent contributor interest",
+    "old": "Historical claim over 30 days old",
+    "expired": "Past claim outside freshness window",
+    "linked": "Open PR with a closing reference",
+    "mention": "Open PR reference, resolution unclear",
+    "merged": "Merged PR references this open issue. Review manually",
+    "closed": "Closed unmerged PR",
+    "assigned": "Current GitHub assignees",
+    "blocked": "Locked, excluded or blocked by label",
+    "clear": "No active claim or open PR detected",
+    "missing": "Evidence incomplete or expired",
+    "unassigned": "Assignment removed"
+  },
+  "negate": "\\b(not|never|don.t|can.t|cannot|won.t|isn.t|no one)\\b",
+  "closing": "^\\s*(?:[-*] )?(?:fix(?:es|ed)?|clos(?:e|es|ed)|resolv(?:e|es|ed))\\s*:?[ \\t]+"
+}

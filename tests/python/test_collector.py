@@ -288,3 +288,60 @@ def test_star_count_optional(monkeypatch):
         responses.get(API + "/repos/" + repo, json={"full_name": repo, "stargazers_count": value})
     responses.get(API + "/repos/" + repo, status=404)
     assert [project_stars(client) for _ in range(5)] == [0, 42, None, None, None]
+
+
+@responses.activate
+def test_resume_fair_checks(monkeypatch):
+    monkeypatch.setitem(settings, "guideChecks", 0)
+    monkeypatch.setitem(settings, "candidates", 1)
+    state = {}
+    responses.get(URL, json=META)
+    path = API + "/repos/renamed/new/issues"
+    responses.get(path, json=[ROW, dict(ROW, id=2, number=2)])
+    responses.get(path, json=[])
+    for n in [1, 2]:
+        responses.get(path + f"/{n}/timeline", json=[])
+    first = collect(Client(), state, ARGS, AT)
+    assert first["coverage"]["deferred"] == 1
+    assert "_pending" not in str(first["issues"]) and "_pending" in str(state["issues"])
+    state["fairOffsets"] = {"1": "bad"}
+    state["cursor"] = None
+    second = collect(Client(), state, ARGS, AT)
+    assert second["coverage"]["checked"] == 2 and second["coverage"]["reused"] == 1
+
+
+@responses.activate
+def test_pr_dedup_and_corrupt_checkpoint():
+    c = Client()
+    responses.get(URL + "/issues", json=[])
+    scan(c, PROJECT, {}, {"at": "bad", "full": AT}, AT)
+    assert "state=open" in responses.calls[0].request.url
+    responses.get(URL + "/pulls/8", json={"id": 8})
+    for _ in range(2):
+        assert c.get("/repos/demo/one/pulls/8")[0]["id"] == 8
+    assert c.count == 2
+
+
+@responses.activate
+def test_v2_migration_and_publication(monkeypatch):
+    monkeypatch.setitem(settings, "guideChecks", 0)
+    state = {}
+    responses.get(URL, json=META)
+    path = API + "/repos/renamed/new/issues"
+    responses.get(
+        path, json=[dict(ROW, user={"id": 137}, body="Run `npm test`", labels=[{"name": "SWoC-7"}])]
+    )
+    responses.get(path, json=[])
+    responses.get(path + "/1/timeline", json=[])
+    snap = collect(Client(), state, ARGS, AT)
+    publish(snap, state)
+    saved = read("public/data/snapshots/" + snap["id"] + ".json")
+    item = saved["issues"][0]
+    assert item["description"] == "Run `npm test`" and item["program"] == ["SWoC-7"]
+    assert not any(k.startswith("_") for k in item)
+    assert saved["repos"][0]["response"]["sampled"] == 0
+    state["ruleVersion"] = 3
+    state["issues"][0]["labels"] = ["not swoc"]
+    updated = collect(Client(), state, ARGS, AT)
+    assert updated["issues"][0]["status"] == "BLOCKED"
+    assert updated["issues"][0]["excluded"]

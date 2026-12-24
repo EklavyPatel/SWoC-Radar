@@ -1,3 +1,4 @@
+import { flags } from "./features";
 import { Cpu, WandSparkles, SlidersHorizontal, X } from "lucide-react";
 import {
   days,
@@ -35,7 +36,45 @@ export const blank = {
   removed: false,
   complete: false,
   min: 0,
+  crowd: "Any competition",
+  confidence: "Any confidence",
+  verified: "Any check",
+  response: "All samples",
 };
+const advanced: [
+  "crowd" | "confidence" | "verified" | "response",
+  string,
+  string[],
+][] = [];
+if (flags.enableCompetitionIntelligence)
+  advanced.push([
+    "crowd",
+    "Competition",
+    [blank.crowd, "Low", "Moderate", "High", "Unknown"],
+  ]);
+advanced.push(
+  [
+    "confidence",
+    "Evidence confidence",
+    [blank.confidence, "High", "Moderate", "Low"],
+  ],
+  [
+    "verified",
+    "Last deep check",
+    [blank.verified, "Past hour", "Past six hours", "Past day"],
+  ],
+);
+if (flags.enableMaintainerInsights)
+  advanced.push([
+    "response",
+    "Project responses",
+    [
+      blank.response,
+      "Sufficient sample",
+      "Observed replies",
+      "Insufficient data",
+    ],
+  ]);
 export function inRange(t: string, d: string) {
   return !dates.indexOf(d) || days(t) < [0, 1, 7, 30][dates.indexOf(d)];
 }
@@ -52,12 +91,18 @@ export function Filters({
   setSuggestion,
   repos,
   counts,
+  simple,
+  mode,
+  prioritize,
 }: FilterProps & {
   profile: Profile;
   show: (s: string) => void;
   setSuggestion: (s: string) => void;
   repos: string[];
   counts: Map<string, number>;
+  simple: boolean;
+  mode: (v: boolean) => void;
+  prioritize: () => void;
 }) {
   return (
     <>
@@ -113,108 +158,217 @@ export function Filters({
           </div>
         )}
       </section>
-      <section>
-        <h3>Difficulty</h3>
-        {levels.map((x) => (
-          <label key={x}>
-            <input
-              type="checkbox"
-              aria-label={x}
-              checked={f.level.includes(x)}
-              onChange={() => filter({ level: toggle(f.level, x) })}
-            />
-            {x}
-            <code>{counts.get(x) || 0}</code>
-          </label>
-        ))}
-      </section>
-      <section>
-        <h3>Availability</h3>
-        {statuses.map((x, k) => {
-          const Icon = icons[k];
-          return (
-            <label key={x}>
+      {flags.enableAdvancedFilters && (
+        <div className="modes" role="group" aria-label="Filter mode">
+          {["Simple", "Advanced"].map((n, k) => (
+            <button
+              key={n}
+              aria-pressed={simple === (k === 0)}
+              onClick={() => mode(k === 0)}
+            >
+              {n}
+            </button>
+          ))}
+        </div>
+      )}
+      {flags.enableEligibility && (
+        <label className="programPref">
+          <input
+            type="checkbox"
+            checked={!!profile.prioritize}
+            onChange={prioritize}
+          />
+          Prioritize SWoC-labelled issues
+        </label>
+      )}
+      {simple ? (
+        <section>
+          <h3>Quick choices</h3>
+          {[
+            [
+              "Beginner-friendly",
+              f.level.includes("Beginner"),
+              () => filter({ level: toggle(f.level, "Beginner") }),
+            ],
+            [
+              "Likely available",
+              f.status.includes("LIKELY_AVAILABLE"),
+              () =>
+                filter({
+                  status: f.status.includes("LIKELY_AVAILABLE")
+                    ? []
+                    : ["LIKELY_AVAILABLE"],
+                  quick: 0,
+                }),
+            ],
+            ["SWoC-labelled only", f.swoc, () => filter({ swoc: !f.swoc })],
+            [
+              "Recently created",
+              f.created === "Past week",
+              () =>
+                filter({
+                  created:
+                    f.created === "Past week" ? blank.created : "Past week",
+                }),
+            ],
+            ...(flags.enableCompetitionIntelligence
+              ? [
+                  [
+                    "Low competition",
+                    f.crowd === "Low",
+                    () =>
+                      filter({
+                        crowd: f.crowd === "Low" ? blank.crowd : "Low",
+                      }),
+                  ],
+                ]
+              : []),
+          ].map(([name, checked, call]) => (
+            <label key={String(name)}>
               <input
                 type="checkbox"
-                checked={f.status.includes(x)}
-                onChange={() =>
-                  filter({
-                    status: toggle(f.status, x),
-                    quick: f.quick === 2 ? 0 : f.quick,
-                  })
-                }
+                checked={!!checked}
+                onChange={call as () => void}
               />
-              <Icon className={"s" + k} />
-              {label(x)}
-              <code>{counts.get(x) || 0}</code>
+              {String(name)}
             </label>
-          );
-        })}
-        <button
-          className="mint"
-          onClick={() =>
-            filter({
-              status: f.status.length ? [] : [...statuses],
-              quick: f.quick === 2 ? 0 : f.quick,
-            })
-          }
-        >
-          {f.status.length ? "Use defaults" : "Include all statuses"}
-        </button>
-      </section>
-      <section>
-        {(
-          [
-            ["skill", "Technology", [blank.skill, ...tech]],
-            ["repo", "Repository", [blank.repo, ...repos]],
-            ["kind", "Issue type", [blank.kind, ...interests]],
-            ["created", "Created", dates],
-            ["updated", "Updated", dates],
-          ] as const
-        ).map(([k, n, opts]) => (
-          <div key={k}>
-            <h3>{n}</h3>
-            <Select
-              name={n}
-              options={[...opts]}
-              value={f[k]}
-              set={(s) => filter({ [k]: s })}
-            />
-          </div>
-        ))}
-      </section>
-      <section>
-        {(
-          [
-            ["swoc", "SWoC-labelled only"],
-            ["clear", "No detected interest"],
-            ["removed", "Newly unassigned"],
-            ["complete", "Complete evidence only"],
-          ] as const
-        ).map(([k, n]) => (
-          <label key={k}>
+          ))}
+          <Select
+            name="Technology"
+            options={[blank.skill, ...tech]}
+            value={f.skill}
+            set={(skill) => filter({ skill })}
+          />
+          {f.min ||
+          f.complete ||
+          f.removed ||
+          f.clear ||
+          f.repo !== blank.repo ||
+          f.kind !== blank.kind ||
+          f.updated !== blank.updated ||
+          f.response !== blank.response ||
+          f.confidence !== blank.confidence ||
+          f.verified !== blank.verified ||
+          f.level.some((n) => n !== "Beginner") ||
+          f.status.some((n) => n !== "LIKELY_AVAILABLE") ||
+          ![blank.crowd, "Low"].includes(f.crowd) ||
+          ![blank.created, "Past week"].includes(f.created) ? (
+            <button className="choice" onClick={() => mode(false)}>
+              Advanced filters active
+            </button>
+          ) : null}
+        </section>
+      ) : (
+        <>
+          <section>
+            <h3>Difficulty</h3>
+            {levels.map((x) => (
+              <label key={x}>
+                <input
+                  type="checkbox"
+                  aria-label={x}
+                  checked={f.level.includes(x)}
+                  onChange={() => filter({ level: toggle(f.level, x) })}
+                />
+                {x}
+                <code>{counts.get(x) || 0}</code>
+              </label>
+            ))}
+          </section>
+          <section>
+            <h3>Availability</h3>
+            {statuses.map((x, k) => {
+              const Icon = icons[k];
+              return (
+                <label key={x}>
+                  <input
+                    type="checkbox"
+                    checked={f.status.includes(x)}
+                    onChange={() =>
+                      filter({
+                        status: toggle(f.status, x),
+                        quick: f.quick === 2 ? 0 : f.quick,
+                      })
+                    }
+                  />
+                  <Icon className={"s" + k} />
+                  {label(x)}
+                  <code>{counts.get(x) || 0}</code>
+                </label>
+              );
+            })}
+            <button
+              className="mint"
+              onClick={() =>
+                filter({
+                  status: f.status.length ? [] : [...statuses],
+                  quick: f.quick === 2 ? 0 : f.quick,
+                })
+              }
+            >
+              {f.status.length ? "Use defaults" : "Include all statuses"}
+            </button>
+          </section>
+          <section>
+            {(
+              [
+                ["skill", "Technology", [blank.skill, ...tech]],
+                ["repo", "Repository", [blank.repo, ...repos]],
+                ["kind", "Issue type", [blank.kind, ...interests]],
+                ["created", "Created", dates],
+                ["updated", "Updated", dates],
+                ...(flags.enableAdvancedFilters ? advanced : []),
+              ] as const
+            ).map(([k, n, opts]) => (
+              <div key={k}>
+                <h3>{n}</h3>
+                <Select
+                  name={n}
+                  options={[...opts]}
+                  value={f[k]}
+                  set={(s) => filter({ [k]: s })}
+                />
+              </div>
+            ))}
+          </section>
+          <section>
+            {(
+              [
+                ["swoc", "SWoC-labelled only"],
+                ["clear", "No detected interest"],
+                ["removed", "Newly unassigned"],
+                ["complete", "Complete evidence only"],
+              ] as const
+            ).map(([k, n]) => (
+              <label key={k}>
+                <input
+                  type="checkbox"
+                  checked={f[k]}
+                  onChange={() => filter({ [k]: !f[k] })}
+                />
+                {n}
+              </label>
+            ))}
+            <h3>Minimum match · {f.min}</h3>
             <input
-              type="checkbox"
-              checked={f[k]}
-              onChange={() => filter({ [k]: !f[k] })}
+              aria-label="Minimum match"
+              type="range"
+              value={f.min}
+              onChange={(e) => filter({ min: +e.target.value })}
             />
-            {n}
-          </label>
-        ))}
-        <h3>Minimum match · {f.min}</h3>
-        <input
-          aria-label="Minimum match"
-          type="range"
-          value={f.min}
-          onChange={(e) => filter({ min: +e.target.value })}
-        />
-      </section>
+          </section>
+        </>
+      )}
     </>
   );
 }
 
 export function ActiveFilters({ f, filter }: FilterProps) {
   const active: { text: string; reset: Partial<typeof blank> }[] = [];
+  if (flags.enableAdvancedFilters)
+    for (const [k, n] of advanced)
+      if (f[k] !== blank[k])
+        active.push({ text: n + " · " + f[k], reset: { [k]: blank[k] } });
   for (const key of ["repo", "kind", "skill", "created", "updated"] as const) {
     if (f[key] !== blank[key])
       active.push({
