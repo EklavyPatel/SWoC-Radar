@@ -1,3 +1,4 @@
+import { program } from "./program";
 import { Responses } from "./Responses";
 import { LiveSync, overlay } from "./overlay";
 import type { Verification } from "./verify";
@@ -405,6 +406,7 @@ export default function App() {
       .slice(0, 10)
       .filter((r) => {
         if (
+          !program(r.i).eligible ||
           !r.rank.specific.length ||
           !r.i.complete ||
           r.i.status !== "LIKELY_AVAILABLE" ||

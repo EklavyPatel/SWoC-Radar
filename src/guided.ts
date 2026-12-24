@@ -1,3 +1,4 @@
+import { program, programBadge } from "./program";
 import { type Profile, experience } from "./data";
 import { type Row } from "./issue";
 import { competition } from "./competition";
@@ -28,7 +29,7 @@ export function shortlistV2(
       ({ i }) =>
         !i.liveClosed &&
         !i.locked &&
-        !i.excluded &&
+        program(i).eligible &&
         !i.assignees.length &&
         i.status === "LIKELY_AVAILABLE" &&
         i.difficulty === "Beginner" &&
@@ -106,6 +107,7 @@ export function shortlist(
     .flatMap((r) => {
       const { i, p } = r;
       if (
+        !program(i).eligible ||
         !p.active ||
         unavailable(i) ||
         i.status !== "LIKELY_AVAILABLE" ||
@@ -116,7 +118,7 @@ export function shortlist(
         i.difficulty !== "Beginner" ||
         (flags.enableProfilePersonalization &&
           i.skills.some((s) => profile.avoid?.includes(s))) ||
-        (onlyLabelled && !i.program.length)
+        (onlyLabelled && !program(i).labelled)
       )
         return [];
       const m = fit(i, p, profile);
@@ -216,7 +218,7 @@ export function shortlist(
         "Complete checks with low competition and no detected claims",
         i.program.length
           ? "SWoC label · " + i.program.join(", ")
-          : "Eligibility unconfirmed",
+          : programBadge(i),
         scope.estimate ?? "Time estimate unavailable.",
       ]
         .filter(Boolean)
@@ -224,6 +226,7 @@ export function shortlist(
 
       const order =
         rank.total +
+        (program(i).supported && !i.program.length ? 10 : 0) +
         Number(interest) * 4 +
         Number(!!p.guide) * 2 +
         Number(scope.hours !== null && max !== Infinity) * 2 +

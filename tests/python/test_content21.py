@@ -119,6 +119,10 @@ def test_negative_program_and_skill_aliases():
     from collector.analysis import eligibility
     from collector.technology import evidence
 
-    assert eligibility(["WOCS", "SWoC27", "winter", "swoc-6"], "a/b") == ([], False)
+    assert eligibility(["WOCS", "SWoC25", "winter", "swoc-6"], "a/b") == ([], False)
+    assert eligibility(["SWoC27", "SWoC'26", "SWoC'27"], "a/b") == (
+        ["SWoC27", "SWoC'26", "SWoC'27"],
+        False,
+    )
     assert eligibility(["SWoC_season: 7"], "a/b") == (["SWoC_season: 7"], False)
     assert "Machine Learning" not in evidence("ML-DSA", "", [])

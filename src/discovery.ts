@@ -1,3 +1,4 @@
+import { program } from "./program";
 import { responseRate } from "./Responses";
 import { competition } from "./competition";
 import { flags } from "./features";
@@ -51,6 +52,7 @@ const querySchema = z
     updated: z.enum(dates),
     mine: flag,
     swoc: flag,
+    otherPrograms: flag,
     clear: flag,
     removed: flag,
     complete: flag,
@@ -93,6 +95,12 @@ export function matching(rows: Result[], f: Filter, local: Local, page = 0) {
     if (page === 2) return !!local.bookmarks[i.id];
     if (page === 3) return !!local.tracker[i.id];
     if (i.liveClosed) return false;
+    if (
+      !f.otherPrograms &&
+      f.quick !== 6 &&
+      program(i).kind === "OTHER_PROGRAM"
+    )
+      return false;
     if (
       !f.status.length &&
       f.quick !== 6 &&
@@ -161,7 +169,7 @@ export function matching(rows: Result[], f: Filter, local: Local, page = 0) {
       (!f.level.length || f.level.includes(i.difficulty)) &&
       (!f.mine ||
         [...i.skills, ...p.skills].some((s) => profile.skills.includes(s))) &&
-      (!f.swoc || (!!i.program.length && !i.excluded)) &&
+      (!f.swoc || (program(i).labelled && program(i).eligible)) &&
       (!f.clear || i.competition === 0) &&
       (!f.removed || removed) &&
       (!f.complete || i.complete) &&
@@ -192,6 +200,7 @@ export function daily(rows: Row[], at: string, avoid: string[] = []) {
     .filter(
       (r) =>
         r.i.complete &&
+        program(r.i).eligible &&
         !unavailable(r.i) &&
         r.i.status === "LIKELY_AVAILABLE" &&
         (!flags.enableProfilePersonalization ||

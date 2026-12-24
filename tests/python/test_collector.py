@@ -390,3 +390,43 @@ def test_persistent_comment_discrepancy_is_pending(monkeypatch):
     assert waiting["coverage"]["attempts"] == 0 and waiting["issues"][0]["status"] == "UNKNOWN"
     resumed = collect(Client(), state, ARGS, "2026-12-24T06:00:00Z")
     assert resumed["coverage"]["checked"] == 1 and not resumed["coverage"]["cooling"]
+
+
+@responses.activate
+def test_legacy_reconciliation_and_reuse(monkeypatch):
+    monkeypatch.setitem(settings, "guideChecks", 0)
+    state = {}
+    responses.get(URL, json=META)
+    path = API + "/repos/renamed/new/issues"
+    raw = dict(ROW, body="Run `npm run build` in `src/App.tsx`.")
+    responses.get(path, json=[raw])
+    responses.get(path + "/1/timeline", json=[])
+    first = collect(Client(), state, ARGS, AT)["issues"][0]
+    item = state["issues"][0]
+    item.pop("descriptionVersion")
+    item["description"] = "Run in ."
+    item.pop("preview")
+    next_run = collect(Client(), state, ARGS, AT)
+    assert next_run["coverage"]["migrationScans"] == 1
+    assert "state=open" in responses.calls[-1].request.url
+    assert next_run["issues"][0]["preview"] == "Run npm run build in src/App.tsx."
+    assert next_run["issues"][0]["evidence"] == first["evidence"]
+    assert next_run["coverage"]["attempts"] == 0
+    with patch("collector.main.fields", side_effect=AssertionError):
+        again = collect(Client(), state, ARGS, AT)
+    assert not again["coverage"]["migrationScans"] and "since=" in responses.calls[-1].request.url
+    assert not again["coverage"]["descriptionsPending"]
+
+
+def test_migration_backlog_no_ten_project_limit():
+    from collector.migration import targets, pending
+
+    old = {n: {n: {"id": n, "_author": 1}} for n in range(120)}
+    assert len(targets(old, 0)) == 120
+    empty = inventory_item(dict(ROW, body=None), PROJECT, None, AT)
+    assert not pending(empty) and empty["preview"] == empty["description"] == ""
+    missing = ROW.copy()
+    del missing["body"]
+    with pytest.raises(ValueError):
+        inventory_item(missing, PROJECT, old[0][0], AT)
+    assert pending(old[0][0])

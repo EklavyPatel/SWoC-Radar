@@ -1,3 +1,4 @@
+import { programBadge } from "./program";
 import { useState } from "react";
 import { experience, interests, tech, type Local, type Profile } from "./data";
 import { Select, Sheet, toggle, SkillOptions } from "./controls";
@@ -149,11 +150,7 @@ export default function FirstIssue({
                           {r.rank.specific.length
                             ? "Matches " + r.rank.specific.join(", ")
                             : "Related task"}{" "}
-                          ·{" "}
-                          {r.i.program.length
-                            ? "SWoC labelled"
-                            : "Eligibility unconfirmed"}{" "}
-                          · Why this pick
+                          · {programBadge(r.i)} · Why this pick
                         </summary>
                         <p>{r.explanation}</p>
                       </details>

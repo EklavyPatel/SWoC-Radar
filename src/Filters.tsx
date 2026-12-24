@@ -32,6 +32,7 @@ export const blank = {
   updated: dates[0],
   mine: false,
   swoc: false,
+  otherPrograms: false,
   clear: false,
   removed: false,
   complete: false,
@@ -175,10 +176,20 @@ export function Filters({
         <input
           type="checkbox"
           checked={f.swoc}
-          onChange={() => filter({ swoc: !f.swoc })}
+          onChange={() => filter({ swoc: !f.swoc, otherPrograms: false })}
         />
         SWoC-labelled only
       </label>
+      {!f.swoc && (
+        <label className="programPref">
+          <input
+            type="checkbox"
+            checked={f.otherPrograms}
+            onChange={() => filter({ otherPrograms: !f.otherPrograms })}
+          />
+          Include other programs
+        </label>
+      )}
       {f.swoc && (
         <button className="choice" onClick={() => filter({ swoc: false })}>
           Include eligibility unconfirmed
@@ -391,6 +402,7 @@ export function ActiveFilters({ f, filter }: FilterProps) {
   }
   for (const [key, name] of [
     ["swoc", "SWoC only"],
+    ["otherPrograms", "Other programs"],
     ["complete", "Complete checks"],
     ["mine", "My skills"],
     ["removed", "Newly unassigned"],

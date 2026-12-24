@@ -1,7 +1,7 @@
 """Recover matching raw content, never reconstruct damaged excerpts."""
 
 from pathlib import Path
-from .storage import read, settings
+from .storage import read
 from .content import VERSION, fields
 from .technology import evidence
 
@@ -47,11 +47,11 @@ def recover(items, folder=Path("state/cache")):
     return count
 
 
-def targets(previous):
+def targets(previous, extra_pages):
     # Use ordinary paginated reconciliation instead of a separate per-issue pass.
     scores = {}
     for repo, items in previous.items():
-        missing = [i for i in items.values() if pending(i) or "_author" not in i]
+        missing = [i for i in items.values() if pending(i)]
         if missing:
             scores[repo] = sum(
                 1
@@ -60,4 +60,12 @@ def targets(previous):
                 + bool(i.get("program"))
                 for i in missing
             ) / max(1, (len(items) + 99) // 100)
-    return set(sorted(scores, key=lambda k: (-scores[k], k))[: settings["migrationProjects"]])
+    # The first list page replaces the normal incremental request. Reserve
+    # extra pages for larger projects in opportunity order.
+    selected = set()
+    for repo in sorted(scores, key=lambda k: (-scores[k], k)):
+        extra = (len(previous[repo]) - 1) // 100
+        if extra <= extra_pages:
+            extra_pages -= extra
+            selected.add(repo)
+    return selected

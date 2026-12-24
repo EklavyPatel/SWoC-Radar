@@ -1,3 +1,4 @@
+import { program, programBadge } from "./program";
 import { personalized, scopeOf } from "./fit";
 import { overlay } from "./overlay";
 import type { Verification } from "./verify";
@@ -154,18 +155,10 @@ export const IssueCard = memo(function IssueCard({
       {i.skills.slice(0, 3).map((s) => (
         <span key={s}>{s}</span>
       ))}
-      <span className={i.program.length ? "program" : ""}>
-        {i.excluded
-          ? i.program.length || i.instruction
-            ? "Conflicting SWoC evidence"
-            : "SWoC excluded"
-          : flags.enableEligibility
-            ? i.program.length
-              ? "SWoC labelled"
-              : i.instruction
-                ? "Project instructions"
-                : "Eligibility unconfirmed"
-            : i.program.join(", ") || "No SWoC label"}
+      <span className={program(i).supported ? "program" : ""}>
+        {flags.enableEligibility || i.excluded
+          ? programBadge(i)
+          : i.program.join(", ") || "No SWoC label"}
       </span>
     </div>
   );

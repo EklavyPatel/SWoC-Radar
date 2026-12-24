@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict
 from .analysis import eligibility, classify, labels, norm, skills, status, enrich
 from .queueing import elapsed, schedule, pr_due, renew
 from .responses import aggregate
-from .content import fields
+from .content import fields, excerpt
 from .technology import evidence
 from .migration import pending, recover, targets
 from .storage import read, write, age, now, settings
@@ -39,10 +39,23 @@ def inventory_item(raw, project, previous, at):
     names = [x["name"] for x in r.labels]
     normalized = set(map(norm, names))
     program, excluded = eligibility(names, project["full"])
-    content = fields(raw)
+    reuse = (
+        previous
+        and not pending(previous)
+        and previous.get("updated") == r.updated_at
+        and previous.get("title") == r.title
+        and previous.get("labels") == names
+        and previous.get("skillSources") is not None
+        and excerpt(r.body) == (previous["description"], previous.get("truncated"))
+    )
+    content = (
+        {k: previous[k] for k in ("description", "preview", "descriptionVersion", "truncated")}
+        if reuse
+        else fields(raw)
+    )
     body = content["description"]
     level, reason = classify(names, project["full"], body)
-    provenance = evidence(r.title, r.body, names)
+    provenance = previous["skillSources"] if reuse else evidence(r.title, r.body, names)
     issue = dict(
         id=r.id,
         _stateAt=at,
@@ -169,13 +182,14 @@ def collect(client, state, args, at):
     for record in state.get("issues", []):
         previous[record["repo"]][record["id"]] = record
     recovered = recover(state.get("issues", []))
-    reconcile = targets(previous)
+    spare = max(0, client.budget - client.count - len(projects) - settings["pages"])
+    reconcile = targets(previous, spare)
     causes = Counter()
     expired = set()
     migrated_projects = 0
     # Rules are versioned so an incremental run applies new mappings to
     # cached records as well. Re-check potentially affected green badges.
-    migrate = state.get("ruleVersion") != 5
+    migrate = state.get("ruleVersion") != 6
     if not isinstance(state.get("checkpoints"), dict):
         state["checkpoints"] = {}
     checkpoints = state["checkpoints"]
@@ -208,9 +222,7 @@ def collect(client, state, args, at):
             if client.remaining is not None:
                 remaining = min(remaining, client.remaining - settings["reserve"])
             # Only advance the scheduled full scan with spare inventory capacity.
-            if p["id"] in reconcile and remaining > len(projects) - scanned + settings["pages"] + len(
-                reconcile
-            ):
+            if p["id"] in reconcile and remaining >= len(projects) - scanned + settings["pages"]:
                 cp = {}
                 migrated_projects += 1
             rows, removed, checkpoints[key] = scan(client, p, old, cp, at)
@@ -375,7 +387,7 @@ def collect(client, state, args, at):
     if not failed and checked == len(issues) and not state["warning"] and not state.get("unavailable"):
         state["lastComplete"] = at
     state.update(
-        ruleVersion=5,
+        ruleVersion=6,
         cursor=start + max(1, scanned if failed else 1),
         repos=projects,
         issues=sorted(issues.values(), key=lambda i: i["id"]),
@@ -480,11 +492,20 @@ def main():
     args = parser.parse_args()
     if args.dry_run_migration:
         records = read("state/current.json", {}).get("issues", [])
+        legacy = sum(pending(i) for i in records)
+        restored = recover(records)
+        pending_repos = {i["repo"] for i in records if pending(i)}
+        counts = Counter(i["repo"] for i in records if i["repo"] in pending_repos)
         log(
             indexed=len(records),
-            legacy=sum(pending(i) for i in records),
-            recoverable=recover(records),
-            needsInventory=sum(pending(i) for i in records),
+            alreadyMigrated=len(records) - legacy,
+            legacy=legacy,
+            recoverable=restored,
+            regeneratedInMemory=restored,
+            needsInventory=legacy - restored,
+            unresolved=legacy - restored,
+            estimatedListRequests=sum((n + 99) // 100 for n in counts.values()),
+            estimatedExtraPages=sum((n - 1) // 100 for n in counts.values()),
         )
         return
     client = Client(args.budget)

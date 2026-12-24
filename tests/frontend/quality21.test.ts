@@ -108,3 +108,75 @@ it("treats incomplete and expired response samples as neutral", async () => {
     }),
   ).toBeUndefined();
 });
+
+import { program, programBadge } from "../../src/program";
+import { daily, matching } from "../../src/discovery";
+import { blank } from "../../src/Filters";
+it.each([
+  ["SWoC'26", "", "SWOC_CONFIRMED_LABEL"],
+  ["SWoC'27", "", "SWOC_CONFIRMED_LABEL"],
+  ["SWoC Season 7", "", "SWOC_CONFIRMED_LABEL"],
+  ["nsoc26", "", "OTHER_PROGRAM"],
+  ["GSSoC:approved", "", "OTHER_PROGRAM"],
+  ["WoCS", "", "OTHER_PROGRAM"],
+  ["", "### ❄️ NSoC '26 Task", "OTHER_PROGRAM"],
+  ["", "Program: GirlScript Summer of Code", "OTHER_PROGRAM"],
+  ["", "This issue is for Google Summer of Code", "OTHER_PROGRAM"],
+  ["SWoC-7", "### JWOC task", "MULTIPLE_PROGRAMS"],
+  ["", "", "SWOC_UNCONFIRMED"],
+  [
+    "",
+    "Previously my GSoC experience included Hacktoberfest.",
+    "SWOC_UNCONFIRMED",
+  ],
+  ["", "Documentation for JWOC, SWoC and GSSoC", "SWOC_UNCONFIRMED"],
+  ["", "```\nNSoC task\n```", "SWOC_UNCONFIRMED"],
+  ["", "[GSoC](https://example.org/history)", "SWOC_UNCONFIRMED"],
+  ["ecosocial", "nsociety", "SWOC_UNCONFIRMED"],
+  ["not swoc", "SWoC task", "EXPLICITLY_EXCLUDED"],
+])("classifies %s %s", (label, description, kind) => {
+  const i = { ...task.i, labels: [label], description };
+  expect(program(i).kind).toBe(kind);
+});
+it("separates programs in one repository without losing saved issues", () => {
+  const other = row("Fix pandas CSV handling", ["Python", "pandas"], 3738);
+  other.i.labels = ["nsoc26"];
+  other.i.description = "### ❄️ NSoC '26 Task";
+  const both = row(task.i.title, task.i.skills, 22, ["SWoC"]);
+  both.i.labels = ["hacktoberfest", "SWoC"];
+  const items = [other, task, both].map((r) => ({
+    ...r,
+    text: r.i.title,
+    categories: [],
+  }));
+  expect(shortlist(items, u, "One to three hours").map((r) => r.i.id)).toEqual([
+    22, 1,
+  ]);
+  expect(
+    shortlist([other], u, "One to three hours", [
+      "Other interests",
+      "Related technologies",
+    ]),
+  ).toEqual([]);
+  expect(daily([other], other.i.created)).toEqual([]);
+  expect(programBadge(task.i)).toBe("Eligibility unconfirmed");
+  expect(programBadge(other.i)).toBe("Other program");
+  expect(matching(items, blank, initial)).toHaveLength(2);
+  expect(
+    matching(items, { ...blank, otherPrograms: true }, initial),
+  ).toHaveLength(3);
+  expect(
+    matching(items, { ...blank, swoc: true }, initial).map((r) => r.i.id),
+  ).toEqual([22]);
+  expect(
+    matching(
+      items,
+      blank,
+      {
+        ...initial,
+        bookmarks: { 3738: { url: other.i.url, title: other.i.title } },
+      },
+      2,
+    ),
+  ).toHaveLength(1);
+});
