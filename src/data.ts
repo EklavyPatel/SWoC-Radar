@@ -1,0 +1,237 @@
+import { z } from "zod";
+import dictionary from "../config/skill_mappings.json";
+
+const str = z.string(),
+  num = z.number().int().nonnegative(),
+  list = z.array(str),
+  time = z.iso.datetime(),
+  bool = z.boolean();
+const github = str.regex(
+  /^https:\/\/github\.com\/[a-z\d_-]+\/[\w.-]+(?:\/(?:issues|pull)\/\d+(?:#[\w-]+)?)?$/i,
+);
+export const statuses = [
+  "LIKELY_AVAILABLE",
+  "INTEREST_SHOWN",
+  "POSSIBLY_IN_PROGRESS",
+  "ASSIGNED",
+  "LINKED_OPEN_PR",
+  "BLOCKED",
+  "UNKNOWN",
+] as const;
+export const levels = [
+  "Beginner",
+  "Intermediate",
+  "Advanced",
+  "Conflicting",
+  "Unknown",
+];
+export const experience = [
+  "First-time contributor",
+  "Beginner",
+  "Intermediate",
+  "Experienced",
+];
+export const interests = [
+  "Bug fixes",
+  "Features",
+  "Documentation",
+  "Testing",
+  "UI/UX",
+  "Data Science",
+  "Machine Learning",
+  "Backend",
+  "Frontend",
+];
+export const stages = [
+  "Interested",
+  "Researching",
+  "Requested assignment",
+  "Working",
+  "PR submitted",
+  "Completed",
+  "Dropped",
+];
+export const tech = Object.keys(dictionary);
+export const label = (s: string) =>
+  s[0] +
+  s.slice(1).toLowerCase().replaceAll("_", " ").replace("open pr", "open PR");
+const project = z.object({
+  id: num,
+  full: str,
+  url: github,
+  description: str,
+  project: str,
+  official: z.literal("https://www.swoc.in/projects").nullish(),
+  source: str,
+  guide: str
+    .regex(/^https:\/\/github\.com\/[\w-]+\/[\w.-]+\/blob\/[\w./%-]+$/)
+    .optional(),
+  skills: list,
+  language: str,
+  stack: list,
+  scanned: time.nullish(),
+  active: bool,
+});
+const issue = z.object({
+  id: num,
+  number: num,
+  repo: num,
+  title: str,
+  url: github,
+  description: str,
+  updated: time,
+  created: time,
+  activity: time,
+  checked: time,
+  verified: time.nullable(),
+  complete: bool,
+  stale: bool,
+  competition: num.nullable(),
+  unassigned: time.nullable(),
+  labels: list,
+  program: list,
+  excluded: bool,
+  assignees: list,
+  comments: num,
+  skills: list,
+  difficulty: str,
+  reason: str,
+  status: z.enum(statuses),
+  confidence: str,
+  evidence: z.array(z.object({ kind: str, text: str, url: github, at: time })),
+});
+export const schema = z
+  .object({
+    version: z.literal(1),
+    id: str,
+    at: time,
+    hours: num,
+    issues: z.array(issue),
+    repos: z.array(project),
+    closed: z.record(str, time),
+    coverage: z.object({
+      discovered: num,
+      scanned: num,
+      indexed: num,
+      checked: num,
+      pending: num,
+      failed: list,
+      lastComplete: time.nullable(),
+      warning: str,
+      requests: num,
+    }),
+  })
+  .refine((d) => {
+    const ids = new Set(d.repos.map((p) => p.id));
+    return (
+      ids.size === d.repos.length &&
+      new Set(d.issues.map((i) => i.id)).size === d.issues.length &&
+      d.issues.every((i) => ids.has(i.repo)) &&
+      d.coverage.indexed === d.issues.length &&
+      d.coverage.checked === d.issues.filter((i) => i.complete).length &&
+      d.coverage.checked + d.coverage.pending === d.coverage.indexed
+    );
+  });
+export type Issue = z.infer<typeof issue>;
+export type Project = z.infer<typeof project>;
+export type Data = z.infer<typeof schema>;
+const prefs = z.object({
+  skills: list,
+  experience: z.enum(experience as [string, ...string[]]),
+  interests: list,
+  difficulty: str,
+  uncertain: bool,
+});
+export type Profile = z.infer<typeof prefs>;
+const local = z.object({
+  profile: prefs,
+  light: bool,
+  done: bool,
+  bookmarks: z.record(str, z.object({ title: str, url: github })),
+  tracker: z.record(
+    str,
+    z.object({ stage: str, note: str, title: str, url: github }),
+  ),
+  seen: z.object({ at: time, ids: z.record(str, str) }).nullable(),
+});
+export type Local = z.infer<typeof local>;
+export const initial: Local = {
+  profile: {
+    skills: [],
+    experience: "Beginner",
+    difficulty: "Any",
+    interests: [],
+    uncertain: true,
+  },
+  light: false,
+  done: false,
+  bookmarks: {},
+  tracker: {},
+  seen: null,
+};
+export const demo = import.meta.env.MODE === "demo";
+export const key = demo ? "radar-demo" : "radar-v1";
+export function restore() {
+  try {
+    return local.parse(JSON.parse(localStorage.getItem(key) || ""));
+  } catch {
+    return initial;
+  }
+}
+export async function load() {
+  if (location.protocol === "file:") {
+    const embedded = document.getElementById("local-snapshot")?.textContent;
+    if (embedded) return schema.parse(JSON.parse(embedded));
+  }
+  if (import.meta.env.MODE === "demo")
+    return schema.parse((await import("../tests/fixtures/demo")).fixture());
+  const base = import.meta.env.BASE_URL + "data/";
+  const get = async (path: string) => {
+    const r = await fetch(base + path, { cache: "no-cache" });
+    if (!r.ok) throw Error();
+    return r.json();
+  };
+  const manifest = z
+    .object({ version: z.literal(1), id: str.regex(/^[a-f0-9]{32}$/) })
+    .parse(await get("manifest.json"));
+  const result = schema.parse(await get("snapshots/" + manifest.id + ".json"));
+  if (manifest.id !== result.id) throw Error();
+  return result;
+}
+export const days = (t: string) =>
+  Math.max(0, (Date.now() - Date.parse(t)) / 86400000);
+export const ago = (t?: string | null) =>
+  !t
+    ? "Not checked"
+    : days(t) >= 1
+      ? Math.floor(days(t)) + "d ago"
+      : days(t) >= 1 / 24
+        ? Math.floor(days(t) * 24) + "h ago"
+        : Math.floor(days(t) * 1440) + "m ago";
+export function safe(i: Issue, hours: number): Issue {
+  if (i.assignees.length && i.status !== "ASSIGNED")
+    i = { ...i, status: "ASSIGNED" };
+  if (i.complete && !i.stale && i.verified && days(i.verified) * 24 < hours)
+    return i;
+  return {
+    ...i,
+    complete: false,
+    competition: null,
+    status: i.assignees.length
+      ? "ASSIGNED"
+      : i.status === "BLOCKED"
+        ? "BLOCKED"
+        : "UNKNOWN",
+    confidence: "Low",
+  };
+}
+export function changes(i: Issue, seen: Local["seen"]) {
+  if (!seen) return "";
+  const old = seen.ids[i.id];
+  if (!old) return i.created > seen.at ? "Newly created" : "Newly indexed";
+  if (i.stale || old === "pending") return "";
+  if (!i.complete && !i.assignees.length && !i.unassigned) return "";
+  if (i.unassigned && i.unassigned > seen.at && !i.assignees.length)
+    return "Newly unassigned";
+  return old !== i.status ? "Availability changed" : "";
+}

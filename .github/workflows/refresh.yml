@@ -1,0 +1,101 @@
+name: Refresh Radar
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 */2 * * *"
+concurrency:
+  group: swoc-radar-refresh
+  cancel-in-progress: false
+permissions: {}
+jobs:
+  collect:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    permissions:
+      contents: read
+    outputs:
+      previous: ${{ steps.state.outputs.previous }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: state
+        name: Restore sanitized state if present
+        run: |
+          set -euo pipefail
+          previous=$(git ls-remote origin refs/heads/radar-data | cut -f1)
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
+          if [ -n "$previous" ]; then
+            git fetch --depth=1 origin "$previous"
+            mkdir -p state
+            git show "$previous:current.json" > state/current.json
+          fi
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+      - run: pip install -r requirements.txt
+      - run: python -m collector.main
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - run: npm ci
+      - name: Determine Pages base
+        env:
+          CUSTOM: ${{ vars.PAGES_BASE }}
+        run: |
+          base="/${GITHUB_REPOSITORY#*/}/"
+          if [[ "${GITHUB_REPOSITORY,,}" == "${GITHUB_REPOSITORY_OWNER,,}/${GITHUB_REPOSITORY_OWNER,,}.github.io" ]]; then base=/; fi
+          base="${CUSTOM:-$base}"
+          [[ "$base" =~ ^/([a-zA-Z0-9._-]+/)*$ ]]
+          echo "PAGES_BASE=$base" >> "$GITHUB_ENV"
+      - run: npm run build -- --base="$PAGES_BASE"
+      - run: npx playwright install --with-deps chromium
+      - run: SMOKE=1 npm run e2e -- --grep 'production smoke'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: radar-state
+          path: state/current.json
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-pages-artifact@v3
+        if: vars.ENABLE_PAGES_DEPLOY == 'true'
+        with:
+          path: dist
+  persist:
+    needs: collect
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: radar-state
+          path: sanitized
+      - name: Replace only the dedicated state branch with a single root commit
+        env:
+          EXPECTED: ${{ needs.collect.outputs.previous }}
+        run: |
+          set -euo pipefail
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          blob=$(git hash-object -w sanitized/current.json)
+          tree=$(printf '100644 blob %s\tcurrent.json\n' "$blob" | git mktree)
+          commit=$(git commit-tree "$tree" -m 'Validated Radar state')
+          git push origin "$commit:refs/heads/radar-data" --force-with-lease="refs/heads/radar-data:$EXPECTED"
+  deploy:
+    if: vars.ENABLE_PAGES_DEPLOY == 'true'
+    needs: persist
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@v4

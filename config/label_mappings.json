@@ -1,0 +1,44 @@
+{
+  "Beginner": [
+    "good first issue",
+    "beginner",
+    "beginner friendly",
+    "easy",
+    "starter",
+    "first timers only",
+    "newcomer",
+    "level 1",
+    "simple",
+    "low difficulty"
+  ],
+  "Intermediate": ["intermediate", "medium", "level 2", "moderate"],
+  "Advanced": [
+    "advanced",
+    "hard",
+    "difficult",
+    "complex",
+    "expert",
+    "level 3",
+    "advanced only"
+  ],
+  "blocked": [
+    "blocked",
+    "on hold",
+    "do not work",
+    "reserved",
+    "needs discussion",
+    "needs design",
+    "awaiting decision"
+  ],
+  "program": [
+    "swoc",
+    "swoc 7",
+    "swoc s7",
+    "swoc season 7",
+    "swoc7",
+    "swoc2026",
+    "social winter of code"
+  ],
+  "excluded": ["not swoc", "swoc excluded", "not eligible for swoc"],
+  "overrides": {}
+}

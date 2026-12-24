@@ -1,1 +1,125 @@
-# SWoC-Radar
+# SWoC Radar
+
+**Find your next contribution.**
+
+Finding an unclaimed issue during Social Winter of Code can mean visiting dozens of repositories, checking assignments, scrolling through discussions and looking for open pull requests. SWoC Radar collects those public signals and lets you compare opportunities against your skills in one searchable view.
+
+[Desktop discovery](submission/screenshots/desktop.png) · [Mobile discovery](submission/screenshots/mobile.png) · [Evidence](submission/screenshots/evidence.png) · [Saved issues](submission/screenshots/saved.png)
+
+![SWoC Radar demonstration fixture showing personalized discovery](submission/screenshots/personalized.png)
+
+All screenshots use labeled demonstration fixtures. The production application loads validated public snapshots only.
+
+## Start locally
+
+Use Ubuntu 24.04 or newer with Python 3.12+ and Node 22.12+. Run commands from this directory. If Node is missing, install a recent Node 22 LTS release using your preferred version manager. With nvm installed, run the following.
+
+```bash
+sudo apt update
+sudo apt install -y python3 python3-venv git
+nvm install 22
+nvm use 22
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+npm ci
+npm run demo
+```
+
+Open the local address printed by Vite. Select **Preferences**, choose Python and pandas, select Beginner, and show recommendations. Inspect **View evidence** and **Why this matches**. Save a result and add it to your tracker. The demo uses separate storage and never writes to GitHub. Stop Vite with Ctrl+C before switching modes on the same port.
+
+## Collect real data
+
+The [Season 7 directory](https://www.swoc.in/projects) is the default source. The collector reads the public embedded project array first. It validates GitHub URLs and repository IDs. The checked-in dated text capture contains 177 public links as observed on 24 December 2026. Membership can change.
+
+For an anonymous trial, start with **one** repository. Use a fresh workspace or separate copy if experimenting with a different registry. A large reduction guard protects existing inventories.
+
+```bash
+source .venv/bin/activate
+head -n 1 config/season7-2026-12-24.txt > /tmp/radar-one.txt
+python -m collector.main --manual --urls /tmp/radar-one.txt --budget 20
+npm run dev
+```
+
+For a full refresh, optionally set a public-read GitHub token in the collector shell. Never put it in a VITE variable. The .env.example file documents the name. The collector reads environment variables directly.
+
+```bash
+source .venv/bin/activate
+read -rsp 'GitHub token: ' GITHUB_TOKEN
+export GITHUB_TOKEN
+python -m collector.main --refresh
+unset GITHUB_TOKEN
+npm run dev
+```
+
+For later incremental runs use `python -m collector.main`. The --refresh flag forces directory verification. To supplement the directory, put an array of HTTPS GitHub repository URLs in config/repositories.json. To use only configured and file URLs run `python -m collector.main --manual --urls config/season7-2026-12-24.txt`. Validate any manually added project against current program rules.
+
+If structured data and HTML anchors are absent, the optional rendered-page fallback requires Python Playwright.
+
+```bash
+python -m pip install playwright==1.65.1
+python -m playwright install chromium
+python -m collector.main --refresh --render
+```
+
+## Explore
+
+- Search title, repository, issue number, labels, description and technologies. Narrow results by skill, difficulty, age, eligibility label, evidence completeness, competition or score. The default view excludes active work, assignments, blocked issues and linked open PRs. Include all statuses to inspect those.
+- Inspect the public evidence before starting. Assignment requests indicate interest. Verified current assignees, explicit work, blocking labels and open closing references carry different meanings. Incomplete evidence never earns a green badge. See [availability rules](docs/availability-rules.md).
+- Skills and interests in the issue weigh more than the project stack. Difficulty, availability, freshness, clarity and competition complete a 100-point heuristic. Inspect every component in [scoring](docs/scoring.md).
+- Save references, export JSON and track personal progress in seven stages. Tracker states and notes stay on this device. Open Preferences to reset stored data. Changes since the last loaded snapshot are shown separately from creation dates.
+- Review project counts and coverage. A SWoC label does not guarantee program credit. Always check the repository rules.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  D[Season 7 directory or manual URLs] --> R[Validated repository registry]
+  G[Public GitHub REST API] --> R
+  G --> I[Incremental inventory]
+  R --> I
+  I --> E[Prioritized evidence checks]
+  E --> S[Validated JSON snapshot]
+  E --> C[Compact state on radar-data]
+  C --> I
+  S --> V[Static React application]
+  L[Local preferences and tracker] <--> V
+```
+
+Python uses requests, Pydantic and the standard HTML parser. The client uses strict TypeScript, React, Vite, Tailwind CSS, Lucide, Motion, React Router HashRouter, Zod and native dialog controls. No server, database, paid model or normal-use authentication is required. [Architecture details](docs/architecture.md) explain reconciliation and retention.
+
+The default limits in config/settings.json are 850 calls per run, 30 remaining requests reserved, 190 deep candidates, 25 pages per list and 3,000 seconds. GitHub response headers can shorten a run. The collector is sequential, caches local ETags and backs off on secondary limits. CI carries only sanitized state between runners. Large inventories may require multiple cycles. See [troubleshooting](docs/troubleshooting.md).
+
+## Test and build
+
+```bash
+source .venv/bin/activate
+ruff check collector tests/python
+ruff format --check collector tests/python
+python -m pytest -q
+npm run check
+npm run lint
+npx prettier --check src tests/frontend tests/e2e
+npm test -- --reporter=verbose
+npx playwright install --with-deps chromium
+npm run build:demo
+npm run e2e
+npm run build -- --base=/swoc-radar/
+PAGES_BASE=/swoc-radar/ SMOKE=1 npm run e2e -- --grep 'production smoke'
+```
+
+The production smoke test requires a collected snapshot. The lint command resolves pinned ESLint and TypeScript parser versions through npm exec. Playwright intercepts local assets and outgoing test links. Use `npm run build` for a root deployment. After real collection, `npm run offline` creates dist-local/SWoC-Radar.html for viewing a frozen copy without a server. File URL storage varies by browser. Rebuild to refresh this copy.
+
+## GitHub Actions and Pages
+
+CI runs credential-free checks. Refresh Radar supports manual dispatch and a two-hour schedule. Only the persistence job can write the dedicated radar-data branch. **Running the remote workflow updates that branch even when publication is disabled.** Reserve it solely for generated state. Pages deployment requires explicit ENABLE_PAGES_DEPLOY=true. Read the [deployment guide](docs/deployment.md) before enabling Actions. Verify free usage allowances for your account and repository.
+
+## Privacy and limitations
+
+No analytics, registration, automatic comments or assignment requests. Issue text renders as text. Never share state/cache, tokens, local notes or .env files. Public snapshots contain issue excerpts, relevant links and public assignee logins. Private or offline work may be invisible. English rules can miss indirect claims, ambiguous PR references and repository-specific conventions. Stale records and unscanned projects need manual verification. An unavailable snapshot displays recovery guidance.
+
+## Development history
+
+Codex inspected the public directory, implemented the collector and interface, wrote regression tests, and exercised phone and desktop workflows with Playwright. See [session notes](submission/codex-usage.md), [agent instructions](CODEX.md) and [verified status](STATUS.md). Future work includes broader language coverage, more project-specific label rules and longer live validation of budget fairness. Contributions should include tests for each behavior change.
+
+MIT licensed. Independent community tool for SWoC contributors. Availability is estimated from public GitHub information. Always confirm on GitHub before starting work.

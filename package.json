@@ -1,0 +1,40 @@
+{
+  "name": "swoc-radar",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "demo": "vite --mode demo",
+    "build": "tsc --noEmit && vite build",
+    "build:demo": "vite build --mode demo --base=/swoc-radar/ --outDir dist-demo",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "check": "tsc --noEmit",
+    "lint": "npm exec --yes --package=eslint@9.39.1 --package=@typescript-eslint/parser@8.48.1 -- eslint src tests vite.config.ts playwright.config.ts",
+    "format": "prettier --write src tests/frontend tests/e2e",
+    "offline": "npm run build && node scripts/offline.mjs"
+  },
+  "dependencies": {
+    "lucide-react": "0.468.0",
+    "motion": "12.23.12",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router-dom": "6.30.3",
+    "zod": "4.1.11"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.64.1",
+    "@tailwindcss/vite": "4.3.3",
+    "@testing-library/react": "16.3.3",
+    "@types/node": "24.19.4",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "5.2.0",
+    "jsdom": "26.1.0",
+    "prettier": "3.6.2",
+    "tailwindcss": "4.3.3",
+    "typescript": "5.9.3",
+    "vite": "7.3.7",
+    "vitest": "4.1.12"
+  }
+}
