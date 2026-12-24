@@ -1,4 +1,5 @@
 import argparse
+from collections import defaultdict, deque
 import re
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -110,6 +111,7 @@ def candidates(items, at):
     def priority(i):
         return (
             bool(i["assignees"] or i["blocked"]),
+            age(i.get("lastFailure"), at) < 0.5,
             not i["program"],
             i["difficulty"] != "Beginner",
             not i["unassigned"],
@@ -125,7 +127,12 @@ def collect(client, state, args, at):
     projects = registry(client, state, at, args)
     if not projects:
         raise Failure(state["warning"] or "empty registry")
-    previous = state.get("issues", [])
+    previous = defaultdict(dict)
+    for record in state.get("issues", []):
+        previous[record["repo"]][record["id"]] = record
+    # Rules are versioned so an incremental run applies new mappings to
+    # cached records as well. Re-check potentially affected green badges.
+    migrate = state.get("ruleVersion") != 2
     checkpoints = state.setdefault("checkpoints", {})
     for key in list(checkpoints):
         if key not in {str(p["id"]) for p in projects}:
@@ -140,7 +147,7 @@ def collect(client, state, args, at):
             checkpoints.pop(str(p["id"]), None)
             continue
         key = str(p["id"])
-        old = {i["id"]: i for i in previous if i["repo"] == p["id"]}
+        old = previous[p["id"]]
         cp = checkpoints.get(key, {})
         try:
             rows, removed, checkpoints[key] = scan(client, p, old, cp, at)
@@ -158,6 +165,14 @@ def collect(client, state, args, at):
         p["scanned"] = checkpoints.get(key, {}).get("at")
         queue = []
         for item in rows.values():
+            if migrate:
+                item["difficulty"], item["reason"] = classify(
+                    item["labels"], p["full"], item["description"]
+                )
+                if item["status"] == "LIKELY_AVAILABLE" and (
+                    item["comments"] or set(map(norm, item["labels"])).intersection(labels["work"])
+                ):
+                    item["complete"] = False
             if (
                 item["stale"]
                 or not item["complete"]
@@ -169,7 +184,7 @@ def collect(client, state, args, at):
                 if not item["stale"]:
                     queue.append({**item, "priority": was_available})
             issues[item["id"]] = item
-        queues.append((p["full"], candidates(queue, at)))
+        queues.append((p["full"], deque(candidates(queue, at))))
     if not scanned and failed:
         raise Failure("no successful scans")
     by_id = {p["id"]: p for p in projects}
@@ -180,25 +195,30 @@ def collect(client, state, args, at):
         for full, queue in queues:
             if not queue or attempts >= settings["candidates"]:
                 continue
-            item = queue.pop(0)
+            item = queue.popleft()
             item.pop("priority", None)
             attempts += 1
             try:
-                # Refresh individual records before expensive evidence reads.
-                current, _ = client.get(f"/repos/{full}/issues/{item['number']}")
-                if current["id"] != item["id"] or "pull_request" in current:
-                    raise Failure("issue identity changed")
-                if current["state"] == "closed":
-                    closed[str(item["id"])] = current.get("closed_at") or at
-                    issues.pop(item["id"], None)
-                    continue
-                if current["state"] != "open":
-                    raise Failure("invalid state")
-                item = inventory_item(current, by_id[item["repo"]], item, at)
-                issues[item["id"]] = item
+                # The completed overlapping inventory already supplies current
+                # fields. Individually recheck expired records on reconciliation.
+                if item.get("verified"):
+                    current, _ = client.get(f"/repos/{full}/issues/{item['number']}")
+                    if current["id"] != item["id"] or "pull_request" in current:
+                        raise Failure("issue identity changed")
+                    if current["state"] == "closed":
+                        closed[str(item["id"])] = current.get("closed_at") or at
+                        issues.pop(item["id"], None)
+                        continue
+                    if current["state"] != "open":
+                        raise Failure("invalid state")
+                    item = inventory_item(current, by_id[item["repo"]], item, at)
+                    issues[item["id"]] = item
                 enrich(client, item, full, at)
+                item.pop("lastFailure", None)
                 issues[item["id"]] = item
             except (Failure, ValueError, KeyError, TypeError) as e:
+                if client.count < client.budget and item["id"] in issues:
+                    issues[item["id"]]["lastFailure"] = at
                 log(issue=item["id"], error=str(e) if isinstance(e, Failure) else type(e).__name__)
     # Optional community links have lower priority than issue evidence.
     for p in sorted(projects, key=lambda r: r.get("guideChecked", ""))[: settings["guideChecks"]]:
@@ -222,6 +242,7 @@ def collect(client, state, args, at):
     if not failed and checked == len(issues) and not state["warning"]:
         state["lastComplete"] = at
     state.update(
+        ruleVersion=2,
         cursor=start + max(1, scanned if failed else 1),
         repos=projects,
         issues=sorted(issues.values(), key=lambda i: i["id"]),
@@ -236,6 +257,7 @@ def collect(client, state, args, at):
         failed=failed,
         lastComplete=state.get("lastComplete"),
         warning=state["warning"],
+        unavailable=state.get("unavailable", []),
         requests=client.count,
         remaining=client.remaining,
     )

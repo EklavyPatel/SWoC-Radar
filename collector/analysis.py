@@ -11,7 +11,10 @@ def norm(text):
 
 
 def classify(raw, repo, text):
-    names = {norm(x): x for x in raw}
+    names = {}
+    for label in raw:
+        key = re.sub(r"^(?:difficulty|level) (?=[a-z])", "", norm(label))
+        names[re.sub(r"^level([123])$", r"level \1", key)] = label
     levels = ["Beginner", "Intermediate", "Advanced"]
     override = labels["overrides"].get(repo, {})
     hits = {override[x] for x in names if x in override}
@@ -58,8 +61,8 @@ def clean(body):
 
 
 withdraw = r"no longer working|unassign me|someone else can take|cannot continue|can.t continue|dropping this|withdraw|not working on this anymore"
-interest = r"(?:can|may|could) i (?:work|take|contribute|be assigned)|assign (?:this (?:issue )?to )?me|i(?: would|.d) like to (?:contribute|work|take)|interested in (?:working|taking|contributing)|i want to work"
-work = r"i(?: am|.m) (?:currently )?working|i (?:have )?started (?:implementing|working)|i(?: will|.ll) submit a (?:pr|pull request)|i (?:have )?(?:already )?fixed this locally|^working on (?:a solution|this)|^opening a pr"
+interest = r"(?m)^/assign(?:\s|$)|\bi(?: would|'d) (?:love|be happy) to (?:work|take|contribute|pick|help|fix)|\bi(?: am|'m) interested in (?:this|the issue)|(?:could|can|would) you (?:please )?assign (?:it|this issue) to me|(?:can|may|could) i (?:work|take|contribute|be assigned)|assign (?:this (?:issue )?to )?me|i(?: would|.d) like to (?:contribute|work|take)|interested in (?:working|taking|contributing)|i want to work"
+work = r"\bi(?: have|'ve) (?:already )?(?:started|implemented|opened a pr|submitted a pr)|\bi(?: am|'m) (?:currently )?implementing|i(?: am|.m) (?:currently )?working|i (?:have )?started (?:implementing|working)|i(?: will|.ll) submit a (?:pr|pull request)|i (?:have )?(?:already )?fixed this locally|^working on (?:a solution|this)|^opening a pr"
 stop = r"(?:this|issue) is (?:currently )?(?:blocked|reserved)|please wait before starting|no longer accepting contributions"
 release = r"issue is open again|anyone can work on this"
 
@@ -72,7 +75,13 @@ def comments(rows, at, since=None):
         user = c.get("user") or {}
         login = user.get("login", "")
         t = c.get("updated_at") or c["created_at"]
-        if not login or user.get("type") == "Bot" or login.endswith("[bot]") or (since and t <= since):
+        if (
+            not login
+            or c.get("performed_via_github_app")
+            or user.get("type") == "Bot"
+            or login.endswith("[bot]")
+            or (since and t <= since)
+        ):
             continue
         activity = t
         body = clean(c["body"]).lower().replace("’", "'").strip()
@@ -136,6 +145,7 @@ messages = dict(
     hold="Maintainer requested a pause",
     release="Maintainer reopened availability",
     work="Recent work claim",
+    work_label="A project label indicates assigned or ongoing work",
     interest="Recent contributor interest",
     old="Historical claim over 30 days old",
     expired="Past claim outside freshness window",
@@ -153,6 +163,7 @@ messages = dict(
 
 def status(issue, complete, signals, at):
     flags = {s[0] for s in signals}
+    work_label = next((x for x in issue.get("labels", []) if norm(x) in labels["work"]), None)
     if issue["assignees"]:
         primary = "ASSIGNED"
     elif issue["blocked"] or "hold" in flags:
@@ -161,7 +172,7 @@ def status(issue, complete, signals, at):
         primary = "LINKED_OPEN_PR"
     elif not complete or "merged" in flags:
         primary = "UNKNOWN"
-    elif flags & {"mention", "work"}:
+    elif work_label or flags & {"mention", "work"}:
         primary = "POSSIBLY_IN_PROGRESS"
     elif "interest" in flags:
         primary = "INTEREST_SHOWN"
@@ -170,6 +181,7 @@ def status(issue, complete, signals, at):
     signals = list(signals)
     for key, yes in [
         ("assigned", issue["assignees"]),
+        ("work_label", work_label),
         ("blocked", issue["blocked"]),
         ("missing", not complete),
         ("clear", primary == "LIKELY_AVAILABLE"),
@@ -196,7 +208,18 @@ def enrich(client, issue, full, at):
     events = client.pages(path + "/timeline")
     since = max((e["created_at"] for e in events if e["event"] == "reopened"), default=None)
     removed = max((e["created_at"] for e in events if e["event"] == "unassigned"), default=None)
-    rows = client.pages(path + "/comments") if issue["comments"] else []
+    # Public timeline comments contain the same fields. Only reuse a
+    # complete set of unique records. Fall back on any discrepancy.
+    rows = [e for e in events if e["event"] == "commented"]
+    fields = {"id", "body", "created_at", "updated_at", "html_url", "user", "author_association"}
+    if (
+        len(rows) != issue["comments"]
+        or any(not fields.issubset(r) for r in rows)
+        or len({r["id"] for r in rows}) != len(rows)
+    ):
+        rows = client.pages(path + "/comments")
+        if len(rows) != issue["comments"]:
+            raise Failure("comment count changed")
     if len({r["id"] for r in rows}) != issue["comments"]:
         raise Failure("incomplete comments")
     claims, history, instruction, activity = comments(rows, at, since)
@@ -204,6 +227,14 @@ def enrich(client, issue, full, at):
     if removed and not issue["assignees"]:
         signals.append(("unassigned", issue["url"], removed))
     refs = {}
+    seen_people = set()
+    for event in reversed(events):
+        if event["event"] in ("assigned", "unassigned"):
+            login = (event.get("assignee") or {}).get("login")
+            if login and login not in seen_people:
+                seen_people.add(login)
+                if (login in issue["assignees"]) != (event["event"] == "assigned"):
+                    raise Failure("assignment changed")
     for event in events:
         if event["event"] == "cross-referenced":
             ref = event["source"]["issue"]

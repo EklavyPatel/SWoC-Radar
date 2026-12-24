@@ -200,3 +200,39 @@ def test_bot_and_markdown_fence():
     bot = comment("I am working on this")
     bot["user"]["type"] = "Bot"
     assert not comments([bot, comment("```python\nI am working on this\n```")], AT)[0]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "I'd love to work on this issue.",
+        "I’d be happy to pick this up.",
+        "/assign",
+        "I’m interested in this task",
+        "Could you please assign it to me?",
+    ],
+)
+def test_interest_variations(body):
+    assert comments([comment(body)], AT)[0][0][0] == "interest"
+
+
+def test_current_project_levels():
+    assert classify(["level:intermediate"], "imDarshanGK/AI-dev-assistant", "")[0] == "Intermediate"
+    assert (
+        classify(["difficulty: medium", "level3"], "DivyashreeR008/Open-Agents", "")[0] == "Intermediate"
+    )
+    assert classify(["difficulty: medium", "level3"], "other/repo", "")[0] == "Conflicting"
+    assert classify(["level: medium"], "devlup-labs/CogniOS", "")[0] == "Intermediate"
+    assert classify(["LEVEL2"], "other/repo", "")[0] == "Intermediate"
+
+
+def test_timeline_comments_and_assignment_label():
+    c = Client()
+    c.events = [dict(comment("I'd love to work on this"), event="commented", id=32, updated_at=AT)]
+    i = dict(issue(), comments=1)
+    enrich(c, i, "example/project", AT)
+    assert i["status"] == "INTEREST_SHOWN"
+    i["labels"] = ["assigned"]
+    status(i, True, [], AT)
+    assert i["status"] == "POSSIBLY_IN_PROGRESS"
+    assert not i["assignees"]

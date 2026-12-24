@@ -109,6 +109,8 @@ def registry(client, state, at, args):
         return old
     sources = {}
     state["warning"] = ""
+    state["unavailable"] = []
+    transient = False
     if not args.manual:
         try:
             sources = directory(args.render)
@@ -152,13 +154,20 @@ def registry(client, state, at, args):
             )
         except (Failure, ValueError, KeyError, TypeError) as e:
             log(repository=name, error=str(e) if isinstance(e, Failure) else type(e).__name__)
-            state["warning"] = "Some project imports failed. Previous records retained."
+            if isinstance(e, Failure) and str(e) == "HTTP 404":
+                state["unavailable"].append(name)
+            else:
+                transient = True
+                state["warning"] = (
+                    "Project verification was interrupted. Previous records remain until the next retry."
+                )
             for p in old:
                 if p["full"].lower() == name:
                     result.setdefault(p["id"], p)
     if not result or len(result) < len(old) * (1 - settings["maxReduction"]):
         state["warning"] = "Registry refresh rejected an empty or unexpectedly reduced list."
         return old
-    if not state["warning"]:
+    # One unavailable listing should not trigger a full import every two hours.
+    if not transient and not state["warning"]:
         state["registryAt"] = at
     return list(result.values())

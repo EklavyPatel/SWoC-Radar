@@ -9,7 +9,12 @@
     "newcomer",
     "level 1",
     "simple",
-    "low difficulty"
+    "low difficulty",
+    "first timer",
+    "first timers",
+    "good first contribution",
+    "beginner only",
+    "beginner issue"
   ],
   "Intermediate": ["intermediate", "medium", "level 2", "moderate"],
   "Advanced": [
@@ -40,5 +45,30 @@
     "social winter of code"
   ],
   "excluded": ["not swoc", "swoc excluded", "not eligible for swoc"],
-  "overrides": {}
+  "overrides": {
+    "DivyashreeR008/Open-Agents": {
+      "medium": "Intermediate",
+      "hard": "Advanced",
+      "easy": "Beginner"
+    },
+    "imDarshanGK/AI-dev-assistant": {
+      "advanced": "Advanced",
+      "intermediate": "Intermediate",
+      "beginner": "Beginner"
+    },
+    "devlup-labs/CogniOS": {
+      "medium": "Intermediate",
+      "hard": "Advanced",
+      "easy": "Beginner"
+    }
+  },
+  "work": [
+    "in progress",
+    "work in progress",
+    "assigned",
+    "wip",
+    "status in progress",
+    "status assigned",
+    "pr submitted"
+  ]
 }

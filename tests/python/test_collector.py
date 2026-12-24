@@ -249,3 +249,17 @@ def test_shrink_guard_and_private():
     assert "reduced" in state["warning"]
     responses.get(URL, json=dict(META, private=True))
     assert registry(Client(), {}, AT, ARGS) == []
+
+
+@responses.activate
+def test_unavailable_entry_does_not_repeat_registry():
+    c = Client()
+    responses.get(URL, json=META)
+    responses.get(API + "/repos/demo/missing", status=404)
+    state = {}
+    write("config/repositories.json", [PROJECT["url"], "https://github.com/demo/missing"])
+    args = SimpleNamespace(manual=False, refresh=False, render=False, urls=None)
+    with patch("collector.registry.directory", return_value={}):
+        state["repos"] = registry(c, state, AT, args)
+        assert registry(c, state, AT, args) == state["repos"]
+    assert c.count == 2 and state["unavailable"] == ["demo/missing"]
