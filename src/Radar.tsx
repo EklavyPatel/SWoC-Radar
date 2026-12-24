@@ -279,6 +279,7 @@ export function Overview({
   onOpen: () => void;
 }) {
   const warning =
+    checked < data.issues.length ||
     data.coverage.warning ||
     data.coverage.failed.length ||
     data.coverage.unavailable?.length;

@@ -263,3 +263,15 @@ def test_unavailable_entry_does_not_repeat_registry():
         state["repos"] = registry(c, state, AT, args)
         assert registry(c, state, AT, args) == state["repos"]
     assert c.count == 2 and state["unavailable"] == ["demo/missing"]
+
+
+@responses.activate
+def test_missing_directory_project_keeps_last_complete_timestamp(monkeypatch):
+    monkeypatch.setitem(settings, "guideChecks", 0)
+    project = dict(PROJECT, active=True, stack=[], language="Python")
+    state = {"lastComplete": PREV, "warning": "", "unavailable": ["demo/missing"]}
+    responses.get(URL + "/issues", json=[])
+    with patch("collector.main.registry", return_value=[project]):
+        assert collect(Client(), state, ARGS, AT)["coverage"]["lastComplete"] == PREV
+        state["unavailable"] = []
+        assert collect(Client(), state, ARGS, AT)["coverage"]["lastComplete"] == AT

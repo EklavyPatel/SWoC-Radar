@@ -240,7 +240,7 @@ def collect(client, state, args, at):
     for key in issues:
         closed.pop(str(key), None)
     checked = sum(i["complete"] for i in issues.values())
-    if not failed and checked == len(issues) and not state["warning"]:
+    if not failed and checked == len(issues) and not state["warning"] and not state.get("unavailable"):
         state["lastComplete"] = at
     state.update(
         ruleVersion=3,
