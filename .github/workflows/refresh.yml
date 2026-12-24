@@ -99,10 +99,47 @@ jobs:
           tree=$(printf '100644 blob %s\tcurrent.json\n' "$blob" | git mktree)
           commit=$(git commit-tree "$tree" -m 'Validated Radar state')
           git push origin "$commit:refs/heads/radar-data" --force-with-lease="refs/heads/radar-data:$EXPECTED"
-  deploy:
+  publish-branch:
+    needs: persist
     if: >-
-          vars.ENABLE_PAGES_DEPLOY == 'true' ||
-          (github.repository == 'EklavyPatel/SWoC-Radar' && vars.ENABLE_PAGES_DEPLOY == '')
+      github.repository == 'EklavyPatel/SWoC-Radar' &&
+      vars.ENABLE_PAGES_DEPLOY != 'false'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pages: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: gh-pages
+          path: site
+      - uses: actions/download-artifact@v4
+        with:
+          name: github-pages
+          path: bundle
+      - name: Publish the tested artifact to the configured Pages source
+        run: |
+          set -euo pipefail
+          mkdir output
+          tar -xf bundle/artifact.tar -C output
+          test -s output/index.html
+          test -s output/data/manifest.json
+          touch output/.nojekyll
+          rsync -a --delete --exclude=.git --exclude=CNAME output/ site/
+          cd site
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add --all
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish validated Radar snapshot from ${GITHUB_SHA::8}"
+            git push origin HEAD:gh-pages
+          fi
+      - name: Request GitHub Pages build for the published branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+  deploy:
+    if: github.repository != 'EklavyPatel/SWoC-Radar' && vars.ENABLE_PAGES_DEPLOY == 'true'
     needs: persist
     runs-on: ubuntu-latest
     permissions:

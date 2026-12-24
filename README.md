@@ -1,6 +1,6 @@
 # SWoC Radar
 
-**Find your next contribution.**
+**Find your next contribution.** · [Open SWoC Radar](https://eklavypatel.github.io/SWoC-Radar/)
 
 Finding an unclaimed issue during Social Winter of Code can mean visiting dozens of repositories, checking assignments, scrolling through discussions and looking for open pull requests. SWoC Radar collects those public signals and lets you compare opportunities against your skills in one searchable view.
 
@@ -112,7 +112,7 @@ The production smoke test requires a collected snapshot. The lint command resolv
 
 ## GitHub Actions and Pages
 
-CI runs credential-free checks. Refresh Radar runs on application changes to main, manual dispatch and a two-hour schedule. Only the persistence job can write the dedicated radar-data branch. **Running the remote workflow updates that branch even when publication is disabled.** Reserve it solely for generated state. Pages deployment is enabled for EklavyPatel/SWoC-Radar. Set ENABLE_PAGES_DEPLOY=false to pause it. Other repositories require ENABLE_PAGES_DEPLOY=true. Read the [deployment guide](docs/deployment.md) before enabling Actions. Verify free usage allowances for your account and repository.
+CI runs credential-free checks. Refresh Radar runs on application changes to main, manual dispatch and a two-hour schedule. The persistence job updates radar-data. The publisher synchronizes the tested site to gh-pages and requests a Pages build. **Running the remote workflow updates that branch even when publication is disabled.** Reserve it solely for generated state. Pages deployment is enabled for EklavyPatel/SWoC-Radar. Set ENABLE_PAGES_DEPLOY=false to pause it. Other repositories require ENABLE_PAGES_DEPLOY=true. Read the [deployment guide](docs/deployment.md) before enabling Actions. Verify free usage allowances for your account and repository.
 
 ## Privacy and limitations
 
