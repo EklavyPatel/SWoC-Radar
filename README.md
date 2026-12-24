@@ -112,7 +112,7 @@ The production smoke test requires a collected snapshot. The lint command resolv
 
 ## GitHub Actions and Pages
 
-CI runs credential-free checks. Refresh Radar supports manual dispatch and a two-hour schedule. Only the persistence job can write the dedicated radar-data branch. **Running the remote workflow updates that branch even when publication is disabled.** Reserve it solely for generated state. Pages deployment requires explicit ENABLE_PAGES_DEPLOY=true. Read the [deployment guide](docs/deployment.md) before enabling Actions. Verify free usage allowances for your account and repository.
+CI runs credential-free checks. Refresh Radar runs on application changes to main, manual dispatch and a two-hour schedule. Only the persistence job can write the dedicated radar-data branch. **Running the remote workflow updates that branch even when publication is disabled.** Reserve it solely for generated state. Pages deployment is enabled for EklavyPatel/SWoC-Radar. Set ENABLE_PAGES_DEPLOY=false to pause it. Other repositories require ENABLE_PAGES_DEPLOY=true. Read the [deployment guide](docs/deployment.md) before enabling Actions. Verify free usage allowances for your account and repository.
 
 ## Privacy and limitations
 

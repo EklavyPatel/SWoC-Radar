@@ -1,5 +1,16 @@
 name: Refresh Radar
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/refresh.yml"
+      - "src/**"
+      - "collector/**"
+      - "config/**"
+      - "index.html"
+      - "vite.config.ts"
+      - "package-lock.json"
+      - "requirements.txt"
   workflow_dispatch:
   schedule:
     - cron: "23 */2 * * *"
@@ -61,7 +72,9 @@ jobs:
           retention-days: 1
           if-no-files-found: error
       - uses: actions/upload-pages-artifact@v3
-        if: vars.ENABLE_PAGES_DEPLOY == 'true'
+        if: >-
+          vars.ENABLE_PAGES_DEPLOY == 'true' ||
+          (github.repository == 'EklavyPatel/SWoC-Radar' && vars.ENABLE_PAGES_DEPLOY == '')
         with:
           path: dist
   persist:
@@ -87,7 +100,9 @@ jobs:
           commit=$(git commit-tree "$tree" -m 'Validated Radar state')
           git push origin "$commit:refs/heads/radar-data" --force-with-lease="refs/heads/radar-data:$EXPECTED"
   deploy:
-    if: vars.ENABLE_PAGES_DEPLOY == 'true'
+    if: >-
+          vars.ENABLE_PAGES_DEPLOY == 'true' ||
+          (github.repository == 'EklavyPatel/SWoC-Radar' && vars.ENABLE_PAGES_DEPLOY == '')
     needs: persist
     runs-on: ubuntu-latest
     permissions:

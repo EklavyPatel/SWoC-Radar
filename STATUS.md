@@ -1,6 +1,6 @@
 # SWoC Radar handoff
 
-Updated 24 December 2026. Source and submission materials prepared for the user-created EklavyPatel/SWoC-Radar repository. Deployment remains disabled. No contribution actions or challenge submission occurred.
+Updated 24 December 2026. Source and submission materials prepared for the user-created EklavyPatel/SWoC-Radar repository. The user authorized Pages deployment and automatic refresh for EklavyPatel/SWoC-Radar. No contribution actions or challenge submission occurred.
 
 ## Start here
 - After collection and npm run offline, open dist-local/SWoC-Radar.html directly to inspect a frozen real-data sample. The browser downgrades expired checks. Use npm run offline to regenerate the file after a successful collection.
@@ -21,5 +21,5 @@ Updated 24 December 2026. Source and submission materials prepared for the user-
 ## Limits and next checks
 
 - DNS, socket and Chrome process restrictions prevented a direct shell live run and native Playwright CLI execution. Browser API reads provided projected public fields to the Python collection and analysis code for the local sample. Some issue bodies were shortened. The sample did not exercise the final individual recheck and guide calls live. It is not a full registry sweep. The CLI discovered all seven browser tests. Rerun CI on a connected machine.
-- The npm CLI installed locked app packages from cached archives with install scripts disabled. ESLint and its parser were unavailable in that cache. The pinned npm run lint command remains unverified. Remote CI and Pages have not been verified locally.
+- The npm CLI installed locked app packages from cached archives with install scripts disabled. ESLint and its parser were unavailable in that cache. The first remote CI run passed, including the pinned lint command and Playwright tests.
 - Highest priority is a connected collector run with a public-read token, then a second incremental run to verify rate limits, actual metadata changes, guide discovery and historical transitions. Monitor per-project failures and incomplete PR checks. Future work includes broader English and multilingual signal coverage.
