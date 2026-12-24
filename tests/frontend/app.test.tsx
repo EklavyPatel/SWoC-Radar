@@ -268,3 +268,23 @@ it("opens GitHub personalization directly from Discover without sending a reques
   expect(await screen.findByLabelText("GitHub username")).toBeTruthy();
   expect(fetch).toHaveBeenCalledTimes(calls);
 });
+it("opens the first contribution guide directly without resetting skills", async () => {
+  localStorage.setItem(
+    key,
+    JSON.stringify({
+      ...initial,
+      done: true,
+      profile: { ...initial.profile, skills: ["Python"] },
+    }),
+  );
+  await app();
+  fireEvent.click(screen.getByRole("button", { name: "Find my first issue" }));
+  const dialog = await screen.findByRole(
+    "dialog",
+    { name: "Find my first issue" },
+    { timeout: 5000 },
+  );
+  expect(dialog.querySelector('button[aria-pressed="true"]')?.textContent).toBe(
+    "Python",
+  );
+});

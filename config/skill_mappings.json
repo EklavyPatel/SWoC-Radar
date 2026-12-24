@@ -3,6 +3,7 @@
   "JavaScript": ["JS"],
   "TypeScript": ["TS"],
   "Java": [],
+  "Spring Boot": ["springboot"],
   "C": [],
   "C++": ["cpp"],
   "C#": ["csharp"],

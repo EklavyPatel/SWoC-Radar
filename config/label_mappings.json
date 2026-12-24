@@ -36,6 +36,7 @@
     "awaiting decision"
   ],
   "projectPrograms": {},
+  "projectInstructions": {},
   "program": [
     "swoc season7", "swoc s 7", "social winter of code season 7",
     "swoc",
@@ -43,7 +44,7 @@
     "swoc s7",
     "swoc season 7",
     "swoc7",
-    "swoc2026",
+
     "social winter of code"
   ],
   "excluded": ["not swoc", "swoc excluded", "not eligible for swoc"],

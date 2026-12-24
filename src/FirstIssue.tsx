@@ -4,86 +4,29 @@ import { Select, Sheet, toggle, SkillOptions } from "./controls";
 import ProfileReview from "./ProfileReview";
 import { flags } from "./features";
 import { IssueCard, type Row } from "./issue";
-import { competition } from "./competition";
-import { recommend } from "./score";
-const timeOptions = [
-  "Less than one hour",
-  "One to three hours",
-  "Half a day",
-  "Multiple days",
-  "Flexible",
-];
-export function shortlist(rows: Row[], profile: Profile, time: string) {
-  const items = rows
-    .filter(
-      ({ i }) =>
-        !i.liveClosed &&
-        !i.locked &&
-        !i.excluded &&
-        !i.assignees.length &&
-        i.status === "LIKELY_AVAILABLE" &&
-        i.difficulty === "Beginner" &&
-        i.complete &&
-        competition(i).grade === "Low" &&
-        (!flags.enableProfilePersonalization ||
-          !i.skills.some((t) => profile.avoid?.includes(t))),
-    )
-    .map((r) => {
-      const rank = recommend(r.i, r.p, profile);
-      const explicit = r.i.description.match(
-        /(?:estimated (?:time|effort)|time estimate)\s*[:=-]\s*(\d+)\s*(minutes?|hours?|days?)/i,
-      );
-      const hours = explicit
-        ? Number(explicit[1]) *
-          (/^m/i.test(explicit[2]) ? 1 / 60 : /^d/i.test(explicit[2]) ? 24 : 1)
-        : null;
-      const fits =
-        hours !== null &&
-        hours <= [1, 3, 5, Infinity, -1][timeOptions.indexOf(time)];
-      const order =
-        rank.total +
-        Number(!!r.p.guide) * 2 +
-        Number(!!r.i.program.length) * 3 +
-        Number(fits) * 2;
-      return { ...r, rank, order, fits };
-    })
-    .filter(
-      (r) =>
-        r.rank.specific.length ||
-        r.rank.general.length ||
-        (flags.enableProfilePersonalization &&
-          r.i.skills.some((s) => profile.learning?.includes(s))) ||
-        (!profile.skills.length &&
-          !profile.interests.length &&
-          (!flags.enableProfilePersonalization || !profile.learning?.length)),
-    )
-    .sort(
-      (a, b) =>
-        b.order - a.order ||
-        (b.i.verified || "").localeCompare(a.i.verified || "") ||
-        a.i.id - b.i.id,
-    );
-  const seen = new Set<number>();
-  const preferred = items.filter(({ p }) => {
-    if (seen.has(p.id)) return false;
-    seen.add(p.id);
-    return true;
-  });
-  const selected = new Set(preferred);
-  return [...preferred, ...items.filter((r) => !selected.has(r))].slice(0, 5);
-}
+import { shortlist, timeOptions } from "./guided";
+export { shortlist } from "./guided";
 type Props = {
   rows: Row[];
+  strict?: boolean;
   local: Local;
   update: (v: Partial<Local>) => void;
   close: () => void;
 };
-export default function FirstIssue({ rows, local, update, close }: Props) {
+export default function FirstIssue({
+  rows,
+  local,
+  update,
+  close,
+  strict = false,
+}: Props) {
   const [p, set] = useState<Profile>(local.draft?.profile ?? local.profile);
   const [step, go] = useState(local.draft?.step ?? 0),
     [time, choose] = useState(local.draft?.time ?? "Flexible");
   const [query, search] = useState("");
-  const picks = step === 4 ? shortlist(rows, p, time) : [];
+  const [extra, allow] = useState<string[]>([]);
+  const [only, setOnly] = useState(strict);
+  const picks = step === 4 ? shortlist(rows, p, time, extra, only) : [];
   const later = () => {
     update({ draft: { profile: p, step, time }, done: true });
     close();
@@ -169,8 +112,9 @@ export default function FirstIssue({ rows, local, update, close }: Props) {
         {step === 3 && (
           <>
             <p>
-              Time is a preference. Only explicit issue estimates influence
-              ordering. Actual effort varies.
+              Short windows favor focused changes. Explicit issue estimates
+              above your limit are excluded. Actual effort depends on project
+              familiarity.
             </p>
             <Select
               name="Available time"
@@ -183,28 +127,80 @@ export default function FirstIssue({ rows, local, update, close }: Props) {
         {step === 4 && (
           <>
             <p>
-              Read the full issue and contribution guide, then verify
-              availability. Only checked beginner issues with low detected
-              competition are shown.
+              Read the issue and guide before requesting assignment.
+              Participation rules vary by project. Confirm eligibility with the
+              maintainer before contributing.
             </p>
-            {!picks.length && (
-              <p>
-                No suitable issues right now. Adjust your selections or check
-                the next refresh.
-              </p>
+            {!picks.some((r) => !r.relatedReason) && (
+              <p>No strong matches were found for your current preferences.</p>
             )}
-            {picks.map((r) => (
-              <div key={r.i.id}>
-                <p className="pickReason">
-                  {r.rank.specific.join(", ") ||
-                    r.rank.general.join(", ") ||
-                    "Beginner task"}{" "}
-                  · {r.i.reason}
-                  {r.fits ? " · Fits stated estimate" : ""}
-                </p>
-                <IssueCard {...r} local={local} update={update} />
+            {["Strong matches", "Related opportunities"].map((section, k) => {
+              const group = picks.filter(
+                (r) => Boolean(r.relatedReason) === Boolean(k),
+              );
+              return group.length ? (
+                <section key={section}>
+                  <h3>{section}</h3>
+                  {group.map((r) => (
+                    <div key={r.i.id}>
+                      {r.relatedReason && <p>{r.relatedReason}</p>}
+                      <details className="pickReason">
+                        <summary>
+                          {r.rank.specific.length
+                            ? "Matches " + r.rank.specific.join(", ")
+                            : "Related task"}{" "}
+                          ·{" "}
+                          {r.i.program.length
+                            ? "SWoC labelled"
+                            : "Eligibility unconfirmed"}{" "}
+                          · Why this pick
+                        </summary>
+                        <p>{r.explanation}</p>
+                      </details>
+                      <IssueCard
+                        {...r}
+                        local={{ ...local, profile: p }}
+                        update={update}
+                      />
+                    </div>
+                  ))}
+                </section>
+              ) : null;
+            })}
+            <details open={!picks.length}>
+              <summary>Adjust shortlist</summary>
+              <label className="row">
+                <input
+                  type="checkbox"
+                  checked={!only}
+                  onChange={() => setOnly(!only)}
+                />
+                Include eligibility unconfirmed
+              </label>
+              {[
+                "Related technologies",
+                "Documentation tasks",
+                "Higher complexity",
+                "Other interests",
+              ].map((x) => (
+                <label key={x} className="row">
+                  <input
+                    type="checkbox"
+                    checked={extra.includes(x)}
+                    onChange={() => allow(toggle(extra, x))}
+                  />
+                  Include {x.toLowerCase()}
+                </label>
+              ))}
+              <div className="row wrap">
+                <button className="choice" onClick={() => go(0)}>
+                  Edit skills
+                </button>
+                <button className="choice" onClick={() => go(3)}>
+                  Adjust time
+                </button>
               </div>
-            ))}
+            </details>
           </>
         )}
         <div className="wizardFoot row spread">
@@ -234,6 +230,7 @@ export default function FirstIssue({ rows, local, update, close }: Props) {
           <button
             onClick={() => {
               set(local.profile);
+              allow([]);
               choose("Flexible");
               go(0);
               search("");

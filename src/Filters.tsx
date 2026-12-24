@@ -171,6 +171,19 @@ export function Filters({
           ))}
         </div>
       )}
+      <label className="programPref">
+        <input
+          type="checkbox"
+          checked={f.swoc}
+          onChange={() => filter({ swoc: !f.swoc })}
+        />
+        SWoC-labelled only
+      </label>
+      {f.swoc && (
+        <button className="choice" onClick={() => filter({ swoc: false })}>
+          Include eligibility unconfirmed
+        </button>
+      )}
       {flags.enableEligibility && (
         <label className="programPref">
           <input
@@ -201,7 +214,7 @@ export function Filters({
                   quick: 0,
                 }),
             ],
-            ["SWoC-labelled only", f.swoc, () => filter({ swoc: !f.swoc })],
+
             [
               "Recently created",
               f.created === "Past week",
@@ -334,7 +347,6 @@ export function Filters({
           <section>
             {(
               [
-                ["swoc", "SWoC-labelled only"],
                 ["clear", "No detected interest"],
                 ["removed", "Newly unassigned"],
                 ["complete", "Complete evidence only"],

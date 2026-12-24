@@ -10,9 +10,11 @@ export default function Live({
   i,
   repo,
   observed,
+  requested,
 }: {
   i: Issue;
   repo: string;
+  requested?: boolean;
   observed: (v: Verification) => void;
 }) {
   const sync = useContext(LiveSync),
@@ -58,6 +60,11 @@ export default function Live({
       start(false);
     }
   }
+  useEffect(() => {
+    if (!requested || result) return;
+    const timer = setTimeout(() => void run(), 0);
+    return () => clearTimeout(timer);
+  }, [requested, result]);
   return (
     <section className="liveCheck">
       <button

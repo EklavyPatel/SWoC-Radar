@@ -1,7 +1,8 @@
 import re
+import time
 import argparse
 import os
-from collections import defaultdict, deque
+from collections import Counter, defaultdict, deque
 from datetime import datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
@@ -9,7 +10,9 @@ from pydantic import BaseModel, ConfigDict
 from .analysis import eligibility, classify, labels, norm, skills, status, enrich
 from .queueing import elapsed, schedule, pr_due, renew
 from .responses import aggregate
-from .content import excerpt, searchable
+from .content import fields
+from .technology import evidence
+from .migration import pending, recover, targets
 from .storage import read, write, age, now, settings
 from .registry import registry, normalize
 from .github_client import Client, Failure, log
@@ -36,11 +39,10 @@ def inventory_item(raw, project, previous, at):
     names = [x["name"] for x in r.labels]
     normalized = set(map(norm, names))
     program, excluded = eligibility(names, project["full"])
-    body, truncated = excerpt(r.body)
+    content = fields(raw)
+    body = content["description"]
     level, reason = classify(names, project["full"], body)
-    specific = list(
-        dict.fromkeys(skills(" ".join(names)) + skills(r.title + " " + searchable(r.body or "")))
-    )
+    provenance = evidence(r.title, r.body, names)
     issue = dict(
         id=r.id,
         _stateAt=at,
@@ -52,8 +54,7 @@ def inventory_item(raw, project, previous, at):
         url=project["url"] + "/issues/" + str(r.number),
         created=r.created_at,
         updated=r.updated_at,
-        description=body,
-        truncated=truncated,
+        **content,
         comments=r.comments,
         labels=names,
         locked=r.locked,
@@ -62,7 +63,8 @@ def inventory_item(raw, project, previous, at):
         invited="help wanted" in normalized,
         assignees=[a["login"] for a in r.assignees],
         skillLabels=skills(" ".join(names)),
-        skills=specific,
+        skills=list(provenance),
+        skillSources=provenance,
         difficulty=level,
         reason=reason,
         checked=at,
@@ -73,12 +75,23 @@ def inventory_item(raw, project, previous, at):
         competition=None,
         unassigned=None,
     )
+    instruction = labels.get("projectInstructions", {}).get(project["full"], {}).get(str(r.number))
+    if (
+        instruction
+        and instruction.startswith(project["url"] + "/")
+        and re.fullmatch(r"https://github.com/[\w./%#-]+", instruction)
+    ):
+        issue["instruction"] = instruction
     if previous:
+        previous = previous.copy()
+        previous.pop("instruction", None)
+        if "instruction" in issue:
+            previous["instruction"] = instruction
         if not r.assignees:
             issue["unassigned"] = at if previous["assignees"] else previous.get("unassigned")
         if all(
             previous.get(k) == issue[k]
-            for k in ("updated", "repo", "url", "assignees", "comments", "blocked", "labels")
+            for k in ("updated", "repo", "url", "assignees", "comments", "blocked", "labels", "locked")
         ):
             return {
                 **previous,
@@ -90,10 +103,11 @@ def inventory_item(raw, project, previous, at):
                         "checked",
                         "skills",
                         "skillLabels",
+                        "skillSources",
+                        "locked",
                         "difficulty",
                         "reason",
-                        "description",
-                        "truncated",
+                        *content,
                         "program",
                         "excluded",
                     )
@@ -154,9 +168,14 @@ def collect(client, state, args, at):
     previous = defaultdict(dict)
     for record in state.get("issues", []):
         previous[record["repo"]][record["id"]] = record
+    recovered = recover(state.get("issues", []))
+    reconcile = targets(previous)
+    causes = Counter()
+    expired = set()
+    migrated_projects = 0
     # Rules are versioned so an incremental run applies new mappings to
     # cached records as well. Re-check potentially affected green badges.
-    migrate = state.get("ruleVersion") != 4
+    migrate = state.get("ruleVersion") != 5
     if not isinstance(state.get("checkpoints"), dict):
         state["checkpoints"] = {}
     checkpoints = state["checkpoints"]
@@ -164,7 +183,7 @@ def collect(client, state, args, at):
     if not isinstance(offsets, dict):
         offsets = {}
     offsets = {k: v for k, v in offsets.items() if type(v) is int and v >= 0}
-    reused = renewed = errors = 0
+    reused = renewed = errors = cooling = 0
     for key in list(checkpoints):
         if key not in {str(p["id"]) for p in projects}:
             del checkpoints[key]
@@ -185,6 +204,15 @@ def collect(client, state, args, at):
             cp = {}
             checkpoints.pop(key, None)
         try:
+            remaining = client.budget - client.count
+            if client.remaining is not None:
+                remaining = min(remaining, client.remaining - settings["reserve"])
+            # Only advance the scheduled full scan with spare inventory capacity.
+            if p["id"] in reconcile and remaining > len(projects) - scanned + settings["pages"] + len(
+                reconcile
+            ):
+                cp = {}
+                migrated_projects += 1
             rows, removed, checkpoints[key] = scan(client, p, old, cp, at)
             closed.update(removed)
             scanned += 1
@@ -226,16 +254,28 @@ def collect(client, state, args, at):
             )
             partial = not due and pr_due(item, at)
             if item["stale"] or due or partial:
+                if item["complete"] and not item["stale"]:
+                    expired.add(item["id"])
                 item.setdefault("_pending", at)
                 if elapsed(item.get("_pending"), at) >= 1e9:
                     item["_pending"] = at
-                if not item["stale"]:
+                # Repeated, unchanged count disagreements cannot be resolved by
+                # repeating the same two lists every cycle. Updated inventory
+                # resets this state through inventory_item.
+                if (
+                    item.get("_repeatMismatch")
+                    and elapsed(item.get("lastFailure"), at) * 24 < settings["mismatchRetryHours"]
+                ):
+                    cooling += 1
+                elif not item["stale"]:
                     queue.append(
                         {**item, "priority": item["status"] == "LIKELY_AVAILABLE", "partial": partial}
                     )
                 status(item, False, [], at)
                 item["competition"] = None
             else:
+                if item.get("_author") and item["comments"] == 0 and "teamReply" not in item:
+                    item["teamReply"] = False
                 reused += 1
             issues[item["id"]] = item
         queues.append((p["full"], deque(schedule(queue, at, offsets.get(key, 1)))))
@@ -244,17 +284,19 @@ def collect(client, state, args, at):
     if not scanned and failed:
         raise Failure("no successful scans")
     by_id = {p["id"]: p for p in projects}
-    stars = project_stars(client)
     attempts = 0
     while (
         any(q for _, q in queues)
+        and time.monotonic() < client.deadline
         and attempts < settings["candidates"]
         and client.count < client.budget
         and (client.remaining is None or client.remaining > settings["reserve"])
     ):
         for full, queue in queues:
-            if client.count >= client.budget or (
-                client.remaining is not None and client.remaining <= settings["reserve"]
+            if (
+                time.monotonic() >= client.deadline
+                or client.count >= client.budget
+                or (client.remaining is not None and client.remaining <= settings["reserve"])
             ):
                 break
             if not queue or attempts >= settings["candidates"]:
@@ -265,11 +307,17 @@ def collect(client, state, args, at):
             key = str(item["repo"])
             offsets[key] = (offsets[key] + 1) % settings["fairEvery"]
             try:
+                retry = bool(item.get("_retryState"))
+                item["_stage"] = "pull"
                 if item.pop("partial"):
                     renew(client, item, full, at)
                     renewed += 1
                 else:
-                    if elapsed(item.get("_stateAt"), at) * 24 >= settings["issueHours"]:
+                    item["_stage"] = "inventory"
+                    if (
+                        item.get("_retryState")
+                        or elapsed(item.get("_stateAt"), at) * 24 >= settings["issueHours"]
+                    ):
                         current, _ = client.get(f"/repos/{full}/issues/{item['number']}")
                         if current["id"] != item["id"] or "pull_request" in current:
                             raise Failure("issue identity changed")
@@ -279,20 +327,31 @@ def collect(client, state, args, at):
                             continue
                         if current["state"] != "open":
                             raise Failure("invalid issue state")
+                        since = item["_pending"]
                         item = inventory_item(current, by_id[item["repo"]], item, at)
+                        item["_pending"] = since
+                        item.pop("_retryState", None)
                         fallback = item.copy()
                         status(fallback, False, [], at)
                         fallback["competition"] = None
                         issues[item["id"]] = fallback
                     enrich(client, item, full, at)
+                item.pop("_stage", None)
+                item.pop("_retryState", None)
                 item.pop("_pending", None)
                 item.pop("lastFailure", None)
+                item.pop("_repeatMismatch", None)
                 issues[item["id"]] = item
             except (Failure, ValueError, KeyError, TypeError) as e:
                 errors += 1
+                causes[item.get("_stage", "inventory")] += 1
+                if str(e) in {"comment count changed", "assignment changed"} and item["id"] in issues:
+                    issues[item["id"]]["_retryState"] = True
+                    issues[item["id"]]["_repeatMismatch"] = retry
                 if client.count < client.budget and item["id"] in issues:
                     issues[item["id"]]["lastFailure"] = at
                 log(issue=item["id"], error=str(e) if isinstance(e, Failure) else type(e).__name__)
+    stars = project_stars(client)
     # Optional community links have lower priority than issue evidence.
     for p in sorted(projects, key=lambda r: r.get("guideChecked", ""))[: settings["guideChecks"]]:
         if not p["active"] or age(p.get("guideChecked"), at) < 7:
@@ -316,7 +375,7 @@ def collect(client, state, args, at):
     if not failed and checked == len(issues) and not state["warning"] and not state.get("unavailable"):
         state["lastComplete"] = at
     state.update(
-        ruleVersion=4,
+        ruleVersion=5,
         cursor=start + max(1, scanned if failed else 1),
         repos=projects,
         issues=sorted(issues.values(), key=lambda i: i["id"]),
@@ -335,13 +394,24 @@ def collect(client, state, args, at):
         requests=client.count,
         remaining=client.remaining,
         reused=reused,
+        recovered=recovered,
+        migrationScans=migrated_projects,
+        failuresByStage=dict(causes),
+        cooling=cooling,
+        expired=sum(i["id"] in expired and not i["complete"] for i in issues.values()),
+        assigned=sum(bool(i["assignees"]) for i in issues.values()),
+        partial=sum(not i["complete"] and bool(i.get("verified")) for i in issues.values()),
+        available=sum(i["complete"] and i["status"] == "LIKELY_AVAILABLE" for i in issues.values()),
+        descriptionsPending=sum(pending(i) for i in issues.values()),
         attempts=attempts,
         prRenewed=renewed,
         checkErrors=errors,
         deferred=sum(len(q) for _, q in queues),
         stale=sum(bool(i["stale"]) for i in issues.values()),
         stopReason=(
-            "request cap"
+            "runtime limit"
+            if time.monotonic() >= client.deadline
+            else "request cap"
             if client.count >= client.budget
             else "quota reserve"
             if client.remaining is not None and client.remaining <= settings["reserve"]
@@ -406,7 +476,17 @@ def main():
         parser.add_argument("--" + flag, action="store_true")
     parser.add_argument("--urls", type=Path)
     parser.add_argument("--budget", type=int)
+    parser.add_argument("--dry-run-migration", action="store_true")
     args = parser.parse_args()
+    if args.dry_run_migration:
+        records = read("state/current.json", {}).get("issues", [])
+        log(
+            indexed=len(records),
+            legacy=sum(pending(i) for i in records),
+            recoverable=recover(records),
+            needsInventory=sum(pending(i) for i in records),
+        )
+        return
     client = Client(args.budget)
     try:
         state = read("state/current.json", {})

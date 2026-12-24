@@ -1,10 +1,12 @@
+import { personalized, scopeOf } from "./fit";
 import { overlay } from "./overlay";
 import type { Verification } from "./verify";
-import { Responses } from "./Responses";
+import { Responses, responseRate } from "./Responses";
 import { competition } from "./competition";
 
 import { Mark } from "./Radar";
 import {
+  RefreshCw,
   Bookmark,
   GitCompareArrows,
   ArrowUpRight,
@@ -33,15 +35,7 @@ import {
   type Local,
 } from "./data";
 import { Sheet, Select } from "./controls";
-import {
-  recommend,
-  score,
-  names,
-  caps,
-  capsV2,
-  namesV2,
-  unavailable,
-} from "./score";
+import { currentModel, rankIssue, score, scale, unavailable } from "./score";
 import { flags } from "./features";
 import { useState, memo, lazy, Suspense } from "react";
 
@@ -108,7 +102,7 @@ export const IssueCard = memo(function IssueCard({
   const [detail, open] = useState("");
   const [observation, observed] = useState<Verification>();
   const i = detail && observation ? overlay(source, observation) : source;
-  const rank = i === source ? originalRank : recommend(i, p, local.profile);
+  const rank = i === source ? originalRank : rankIssue(i, p, local.profile);
   const saved = !!local.bookmarks[i.id],
     tracked = local.tracker[i.id],
     ref = { title: i.title, url: i.url };
@@ -162,11 +156,15 @@ export const IssueCard = memo(function IssueCard({
       ))}
       <span className={i.program.length ? "program" : ""}>
         {i.excluded
-          ? "SWoC excluded"
+          ? i.program.length || i.instruction
+            ? "Conflicting SWoC evidence"
+            : "SWoC excluded"
           : flags.enableEligibility
             ? i.program.length
               ? "SWoC labelled"
-              : "Eligibility unconfirmed"
+              : i.instruction
+                ? "Project instructions"
+                : "Eligibility unconfirmed"
             : i.program.join(", ") || "No SWoC label"}
       </span>
     </div>
@@ -253,7 +251,10 @@ export const IssueCard = memo(function IssueCard({
     <section>
       <h3>
         <Sparkles />
-        Heuristic match · {rank.total}/100
+        {personalized(local.profile)
+          ? "Heuristic match"
+          : "Opportunity score"}{" "}
+        · {rank.total}/100
       </h3>
       <p>
         Issue matches {rank.specific.join(", ") || "none selected"} · Project
@@ -267,7 +268,7 @@ export const IssueCard = memo(function IssueCard({
             <>
               Evidence confidence · {i.confidence}.{" "}
               {(!flags.enableMaintainerInsights ||
-                p.response?.rate === undefined) &&
+                responseRate(p) === undefined) &&
                 "No project sample used · neutral response score."}{" "}
               {i.skills.some((t) => local.profile.learning?.includes(t)) &&
                 "Includes a learning interest."}{" "}
@@ -277,15 +278,30 @@ export const IssueCard = memo(function IssueCard({
           )}
         </p>
       )}
+      {currentModel() && (
+        <p>
+          Estimated suitability · {scopeOf(i).scope} ({scopeOf(i).confidence}{" "}
+          confidence) · {scopeOf(i).reason}.{" "}
+          {scopeOf(i).estimate ?? "Time estimate unavailable."}{" "}
+          {rank.parts.reduce((a, b) => a + b, 0) > rank.total && (
+            <>
+              Score capped at {rank.total} due to{" "}
+              {!i.complete
+                ? "incomplete checks"
+                : scopeOf(i).scope === "Advanced scope"
+                  ? "advanced scope"
+                  : "limited or conflicting technical fit"}
+              .
+            </>
+          )}
+        </p>
+      )}
       {rank.parts.map((v, k) => (
         <div className="breakdown" key={k}>
-          {(flags.enableRecommendationV2 ? namesV2 : names)[k]}
-          <progress
-            value={v}
-            max={(flags.enableRecommendationV2 ? capsV2 : caps)[k]}
-          />
+          {scale().names[k]}
+          <progress value={v} max={scale().caps[k]} />
           <span>
-            {v}/{(flags.enableRecommendationV2 ? capsV2 : caps)[k]}
+            {v}/{scale().caps[k]}
           </span>
         </div>
       ))}
@@ -356,11 +372,16 @@ export const IssueCard = memo(function IssueCard({
       </button>
       {!compact && (
         <p className="line-clamp-2">
-          {i.description
-            .replace(/!\[[^\]]*\]\([^)]+\)/g, "")
-            .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-            .replace(/(^|\s)[#>]+|\*\*|`/g, " ")
-            .trim() || "No description provided."}
+          {(i.preview ??
+            (i.truncated === undefined &&
+            /\s[.,;]|\bto with\b/.test(i.description)
+              ? "Earlier excerpt may omit code. Open the original issue on GitHub."
+              : i.description
+                  .replace(/!\[[^\]]*\]\([^)]+\)/g, "")
+                  .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+                  .replace(/(^|\s)[#>]+(?=\s)|\*\*|`/g, "")
+                  .trim())) ||
+            "No description provided."}
         </p>
       )}
       {tags(false)}
@@ -371,6 +392,21 @@ export const IssueCard = memo(function IssueCard({
       )}
       {change && <p className="mint">{change}</p>}
       <div className="row wrap meta">
+        {rank.specific.length > 0 && (
+          <span className="mint">
+            Matches {rank.specific.slice(0, 2).join(", ")}
+          </span>
+        )}
+        {flags.enableLiveVerification && (
+          <button
+            className="quickVerify"
+            aria-label={"Check availability now for #" + i.number}
+            title="Check availability now"
+            onClick={() => open("verify")}
+          >
+            <RefreshCw /> Check now
+          </button>
+        )}
         <span>
           <MessageSquare />
           {i.comments}
@@ -408,7 +444,13 @@ export const IssueCard = memo(function IssueCard({
           <h2>{i.title}</h2>
           {tags(true)}
           <p>
-            Check project guidelines and confirm availability on GitHub.{" "}
+            Participation rules vary by project. Confirm eligibility with the
+            maintainer before contributing.{" "}
+            {i.instruction && (
+              <a href={i.instruction} target="_blank" rel="noreferrer">
+                Project instructions
+              </a>
+            )}{" "}
             {i.program.length > 0 && "Program labels · " + i.program.join(", ")}
           </p>
           <div className="row wrap">
@@ -418,7 +460,12 @@ export const IssueCard = memo(function IssueCard({
           </div>
           {flags.enableLiveVerification && (
             <Suspense fallback="Preparing verification…">
-              <Live i={source} repo={p.full} observed={observed} />
+              <Live
+                requested={detail === "verify"}
+                i={source}
+                repo={p.full}
+                observed={observed}
+              />
             </Suspense>
           )}
           {detail === "why" ? why : evidence}
@@ -426,6 +473,11 @@ export const IssueCard = memo(function IssueCard({
             <h3>Issue summary</h3>
             {flags.enableImprovedMarkdown ? (
               <Suspense fallback={<p>Loading description…</p>}>
+                {i.truncated === undefined && (
+                  <p>
+                    Legacy excerpt may omit code. Read the original on GitHub.
+                  </p>
+                )}
                 <Markdown body={i.description} />
                 {i.truncated !== false && (
                   <a href={i.url} target="_blank" rel="noreferrer">

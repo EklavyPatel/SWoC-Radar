@@ -79,6 +79,9 @@ const project = z.object({
   active: bool,
   response: z
     .object({
+      observedAt: time.optional(),
+      incomplete: num.optional(),
+      missingAuthor: num.optional(),
       eligible: num,
       sampled: num,
       responded: num,
@@ -100,6 +103,9 @@ const issue = z.object({
   url: github,
   description: str,
   truncated: bool.optional(),
+  descriptionVersion: num.optional(),
+  preview: str.optional(),
+  skillSources: z.record(str, str).optional(),
   locked: bool.optional(),
   updated: time,
   created: time,
@@ -116,6 +122,11 @@ const issue = z.object({
   labels: list,
   program: list,
   excluded: bool,
+  instruction: z
+    .string()
+    .regex(/^https:\/\/github\.com\/[\w./%#-]+$/)
+    .optional()
+    .catch(undefined),
   assignees: list,
   comments: num,
   skills: list,
@@ -157,6 +168,13 @@ export const schema = z
       prRenewed: num.optional(),
       checkErrors: num.optional(),
       deferred: num.optional(),
+      cooling: num.optional(),
+      descriptionsPending: num.optional(),
+      expired: num.optional(),
+      assigned: num.optional(),
+      partial: num.optional(),
+      available: num.optional(),
+      failuresByStage: z.record(z.string(), num).optional(),
       stale: num.optional(),
       stopReason: str.optional(),
       requests: num,

@@ -223,7 +223,7 @@ export async function verify(
     comments: raw.comments,
     locked: raw.locked,
     program: names.filter((n) =>
-      [...labels.program, ...(rules[full] || [])].includes(norm(n)),
+      [...labels.program, ...(rules[full] || [])].map(norm).includes(norm(n)),
     ),
     excluded,
   };

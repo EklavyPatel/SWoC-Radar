@@ -68,6 +68,7 @@ export function fixture(count = 12): Data {
         "Fix hard-to-read text in secondary buttons and field hints.",
         "Write a setup guide with commands and troubleshooting steps.",
       ][repo],
+      ...(k===0?{preview:"Update the pandas importer to handle empty cells and add a regression test. Expected values should match the criteria in import.py. Run pytest before submitting.",descriptionVersion:3,truncated:false,description:"Update the pandas importer to handle empty cells and add a regression test. Expected values should match the criteria in `import.py`. Run `pytest` before submitting.\n\n```sh\npytest tests/test_import.py -k test_missing_values_in_the_input_file\n```"}:{}),
       created: at(k * 12 + 1),
       updated: at(k + 1),
       activity: at(k * 6 + 1),

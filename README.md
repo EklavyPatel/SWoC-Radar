@@ -12,6 +12,12 @@ Finding an unclaimed issue during Social Winter of Code can mean visiting dozens
 
 These screenshots show the public site on 24 December 2026. Counts change with every refresh. The original fixture walkthrough lives separately in [submission/screenshots](submission/screenshots).
 
+## V2.1 local review
+
+Discover now links directly to **Find my first issue** and **Personalize with GitHub**. The guide checks issue-specific skills and estimated scope separately from project technologies. It can return fewer than five results. Expand **Why this pick** for the evidence. **SWoC-labelled only** is a filter. **Prioritize SWoC-labelled issues** changes ordering. Neither guarantees eligibility.
+
+See the [comparison](docs/v2.1/recommendation-benchmarks.md), [profile sampling](docs/v2.1/profile-analysis.md), [coverage audit](docs/v2.1/coverage-analysis.md) and [local release checks](docs/v2.1/deployment-checklist.md). The [description migration](docs/v2.1/markdown-root-cause.md) requires approved collector refreshes. Run `python -m collector.main --dry-run-migration` for a read-only local estimate.
+
 ## What’s new in V2
 
 The screenshots above document the earlier release. Open **Preferences** or the **command palette** to use the new setup tools. Try `npm run demo` for a separate demonstration inventory or follow the real collection steps below.

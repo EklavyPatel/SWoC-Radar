@@ -1,0 +1,25 @@
+{
+  "weights": {
+    "technical": 35,
+    "scope": 20,
+    "availability": 20,
+    "program": 10,
+    "competition": 5,
+    "clarity": 5,
+    "freshness": 3,
+    "responses": 2
+  },
+  "risks": {
+    "authentication and permissions": "auth(?:entication|orization)?|permissions?|oauth|jwt|access control|tokens?|login",
+    "database integrity": "transactions?|migrations?|atomicity|rollback|database schema|audit log(?:ging)?",
+    "coordination across systems": "concurren(?:t|cy)|distributed|race condition|multi[- ]service|deadlock|locking|multiple modules",
+    "payment handling": "payments?|billing|checkout|stripe",
+    "production infrastructure": "production infrastructure|kubernetes|deployment pipeline|terraform",
+    "architecture": "architectur(?:e|al)|refactor (?:all|entire)|state management|rewrite|build the mvp"
+  },
+  "ecosystems": [
+    ["Python", "pandas", "NumPy", "Django", "Flask", "FastAPI"],
+    ["JavaScript", "TypeScript", "React", "Next.js", "Vue", "Node.js"],
+    ["Java", "Spring Boot"]
+  ]
+}

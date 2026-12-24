@@ -1,4 +1,5 @@
 const defaults = {
+  enableRecommendation21: true,
   enableProfilePersonalization: true,
   enableLiveVerification: true,
   enableCompetitionIntelligence: true,

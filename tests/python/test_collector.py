@@ -345,3 +345,48 @@ def test_v2_migration_and_publication(monkeypatch):
     updated = collect(Client(), state, ARGS, AT)
     assert updated["issues"][0]["status"] == "BLOCKED"
     assert updated["issues"][0]["excluded"]
+
+
+@responses.activate
+def test_resume_after_comment_drift(monkeypatch):
+    monkeypatch.setitem(settings, "guideChecks", 0)
+    state = {}
+    responses.get(URL, json=META)
+    path = API + "/repos/renamed/new/issues"
+    responses.get(path, json=[dict(ROW, comments=1)])
+    responses.get(path, json=[])
+    responses.get(path + "/1/timeline", json=[])
+    responses.get(path + "/1/comments", json=[])
+    responses.get(path + "/1", json=ROW)
+    first = collect(Client(), state, ARGS, AT)
+    assert first["coverage"]["failuresByStage"] == {"comments": 1}
+    assert first["coverage"]["checked"] == 0 and state["issues"][0]["_retryState"]
+    second = collect(Client(), state, ARGS, AT)
+    assert second["coverage"]["checked"] == 1 and second["issues"][0]["comments"] == 0
+    assert "_retryState" not in state["issues"][0]
+    third = collect(Client(), state, ARGS, AT)
+    assert third["coverage"]["reused"] == 1 and not third["coverage"]["attempts"]
+
+
+@responses.activate
+def test_persistent_comment_discrepancy_is_pending(monkeypatch):
+    monkeypatch.setitem(settings, "guideChecks", 0)
+    state = {}
+    responses.get(URL, json=META)
+    path = API + "/repos/renamed/new/issues"
+    stale = dict(ROW, comments=1)
+    responses.get(path, json=[stale])
+    responses.get(path, json=[])
+    responses.get(path, json=[])
+    responses.get(path, json=[dict(ROW, updated_at="2026-12-24T06:00:00Z")])
+    responses.get(path + "/1/timeline", json=[])
+    responses.get(path + "/1/comments", json=[])
+    responses.get(path + "/1", json=stale)
+    for h in [0, 2]:
+        first = collect(Client(), state, ARGS, f"2026-12-24T0{h}:00:00Z")
+        assert first["coverage"]["failuresByStage"] == {"comments": 1}
+    waiting = collect(Client(), state, ARGS, "2026-12-24T04:00:00Z")
+    assert waiting["coverage"]["cooling"] == 1 and not waiting["coverage"]["checked"]
+    assert waiting["coverage"]["attempts"] == 0 and waiting["issues"][0]["status"] == "UNKNOWN"
+    resumed = collect(Client(), state, ARGS, "2026-12-24T06:00:00Z")
+    assert resumed["coverage"]["checked"] == 1 and not resumed["coverage"]["cooling"]

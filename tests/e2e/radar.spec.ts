@@ -191,3 +191,20 @@ for (const width of [390, 1440])
     test.setTimeout(60000);
     await journeys(page, width);
   });
+
+import { upgrade } from "./v21";
+for (const [width, height] of [
+  [320, 568],
+  [360, 800],
+  [375, 812],
+  [390, 844],
+  [412, 915],
+  [768, 1024],
+  [1440, 900],
+]) {
+  test("V2.1 discovery " + width, async ({ page }) => {
+    test.skip(smoke);
+    test.setTimeout(60000);
+    await upgrade(page, width, height);
+  });
+}

@@ -16,9 +16,14 @@ export function Sheet({
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current!;
+    const prior = document.activeElement;
     d.showModal();
     d.querySelector<HTMLInputElement>("[data-initial-focus]")?.focus();
-    return () => d.close();
+    return () => {
+      d.close();
+      if (prior instanceof HTMLElement && prior.isConnected)
+        prior.focus({ preventScroll: true });
+    };
   }, []);
   return (
     <dialog

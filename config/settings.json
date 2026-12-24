@@ -7,6 +7,8 @@
   "evidenceHours": 24,
   "fullDays": 5,
   "fairEvery": 4,
+  "migrationProjects": 10,
+  "mismatchRetryHours": 12,
   "prHours": 8, "issueHours": 48,
   "responseDays": 90,
   "responseMinimum": 10,

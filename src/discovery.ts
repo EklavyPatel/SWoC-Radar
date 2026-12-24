@@ -1,3 +1,4 @@
+import { responseRate } from "./Responses";
 import { competition } from "./competition";
 import { flags } from "./features";
 import { unavailable } from "./score";
@@ -81,7 +82,9 @@ export function matching(rows: Result[], f: Filter, local: Local, page = 0) {
   return rows.filter(({ i, p, rank, text, categories }) => {
     if (
       querySkill
-        ? !i.skills.includes(querySkill) && !p.skills.includes(querySkill)
+        ? !i.skills.includes(querySkill) &&
+          !p.skills.includes(querySkill) &&
+          !(q.length >= 4 && text.includes(q) && q !== querySkill.toLowerCase())
         : /^#\d+$/.test(q)
           ? i.number !== Number(q.slice(1))
           : !text.includes(q)
@@ -93,7 +96,7 @@ export function matching(rows: Result[], f: Filter, local: Local, page = 0) {
     if (
       !f.status.length &&
       f.quick !== 6 &&
-      ((flags.enableRecommendationV2 && unavailable(i)) ||
+      ((flags.enableRecommendationV2 && (!p.active || unavailable(i))) ||
         (flags.enableProfilePersonalization &&
           i.skills.some((t) => profile.avoid?.includes(t))))
     )
@@ -121,7 +124,7 @@ export function matching(rows: Result[], f: Filter, local: Local, page = 0) {
       )
         return false;
       if (flags.enableMaintainerInsights && f.response !== blank.response) {
-        const rate = p.response?.rate;
+        const rate = responseRate(p);
         if (
           f.response === "Insufficient data"
             ? rate !== undefined

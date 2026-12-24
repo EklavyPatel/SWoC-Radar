@@ -11,6 +11,9 @@ team = read("config/availability-v1.json")["team"]
 
 
 class Summary(BaseModel):
+    observedAt: str
+    incomplete: int
+    missingAuthor: int
     eligible: int = Field(ge=0)
     sampled: int = Field(ge=0)
     responded: int = Field(ge=0)
@@ -79,6 +82,9 @@ def aggregate(projects, issues, at):
         replied = [i for i in sample if i["teamReply"]]
         minimum = max(10, settings["responseMinimum"])
         result = Summary(
+            observedAt=at,
+            incomplete=sum(not i["complete"] or i["stale"] for i in pool),
+            missingAuthor=sum(not i.get("_author") for i in pool),
             eligible=len(pool),
             sampled=len(sample),
             responded=len(replied),

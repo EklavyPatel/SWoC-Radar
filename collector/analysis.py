@@ -12,7 +12,7 @@ def norm(text):
 
 
 def eligibility(names, repo):
-    allowed = set(labels["program"] + labels.get("projectPrograms", {}).get(repo, []))
+    allowed = set(map(norm, labels["program"] + labels.get("projectPrograms", {}).get(repo, [])))
     return [s for s in names if norm(s) in allowed], bool(
         set(map(norm, names)).intersection(labels["excluded"])
     )
@@ -210,7 +210,9 @@ def status(issue, complete, signals, at):
 
 def enrich(client, issue, full, at):
     path = f"/repos/{full}/issues/{issue['number']}"
+    issue["_stage"] = "timeline"
     events = client.pages(path + "/timeline")
+    issue["_stage"] = "comments"
     since = max((e["created_at"] for e in events if e["event"] == "reopened"), default=None)
     removed = max((e["created_at"] for e in events if e["event"] == "unassigned"), default=None)
     # Public timeline comments contain the same fields. Only reuse a
@@ -234,6 +236,7 @@ def enrich(client, issue, full, at):
     signals = claims + history + ([instruction] if instruction else [])
     if removed and not issue["assignees"]:
         signals.append(("unassigned", issue["url"], removed))
+    issue["_stage"] = "assignment"
     refs = {}
     seen_people = set()
     for event in reversed(events):
@@ -253,6 +256,7 @@ def enrich(client, issue, full, at):
             ):
                 raise Failure("ambiguous timeline reference")
     for ref in refs.values():
+        issue["_stage"] = "pull"
         signals.append(pull(client, ref, full, issue["number"], at))
     issue.update(
         verified=at,

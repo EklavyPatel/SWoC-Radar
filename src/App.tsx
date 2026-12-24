@@ -66,7 +66,7 @@ import {
 } from "./data";
 import { priority, diversify } from "./diversity";
 import { flags } from "./features";
-import { recommend, types, capsV2, namesV2, caps, names } from "./score";
+import { rankIssue, types, scale } from "./score";
 import { IssueCard } from "./issue";
 import { Preferences, Sheet, Select } from "./controls";
 
@@ -265,6 +265,7 @@ export default function App() {
         const categories = types(i);
         const text = [
           i.title,
+          i.preview ?? "",
           i.description.replace(/[`~>]/g, " "),
           p.project,
           p.full,
@@ -296,7 +297,7 @@ export default function App() {
         return {
           ...r,
           i,
-          rank: recommend(i, r.p, profile, r.categories),
+          rank: rankIssue(i, r.p, profile, r.categories),
           change: changes(i, baseline),
         };
       }),
@@ -477,13 +478,8 @@ export default function App() {
         </p>
         <h3>Personalized ranking</h3>
         <p>
-          {(flags.enableRecommendationV2 ? namesV2 : names)
-            .map(
-              (name, k) =>
-                name +
-                " · " +
-                (flags.enableRecommendationV2 ? capsV2 : caps)[k],
-            )
+          {scale()
+            .names.map((name, k) => name + " · " + scale().caps[k])
             .join(", ")}
           . These are heuristic scores. By default we hide assigned, blocked,
           ongoing and linked issues. Select a status to include them.
@@ -575,6 +571,41 @@ export default function App() {
                   SWoC · Season 7
                 </div>
                 <h1>Find your next contribution.</h1>
+                <p className="mastCopy">
+                  {profile.skills.length ? (
+                    <>
+                      Your feed is personalized for{" "}
+                      {profile.skills.slice(0, 3).join(", ")}
+                      {profile.skills.length > 3
+                        ? " +" + (profile.skills.length - 3)
+                        : ""}
+                      .{" "}
+                      <button onClick={() => show("prefs")}>Edit skills</button>
+                    </>
+                  ) : (
+                    "Discover issues that match your skills and check whether someone is already working on them."
+                  )}
+                </p>
+                <div className="mastActions">
+                  {flags.enableFirstContributionMode && (
+                    <button
+                      className="primary"
+                      aria-haspopup="dialog"
+                      onClick={() => show("first")}
+                    >
+                      <WandSparkles aria-hidden="true" /> Find my first issue
+                    </button>
+                  )}
+                  {flags.enableProfilePersonalization && (
+                    <button
+                      className="choice"
+                      aria-haspopup="dialog"
+                      onClick={() => show("profile")}
+                    >
+                      <Github aria-hidden="true" /> Personalize with GitHub
+                    </button>
+                  )}
+                </div>
                 {data && (
                   <div className="row metrics wrap">
                     <span>
@@ -608,13 +639,7 @@ export default function App() {
             </div>
           )}
 
-          <div
-            className={
-              !page && flags.enableProfilePersonalization
-                ? "row discoverySearch"
-                : "row"
-            }
-          >
+          <div className="row">
             <SearchBox
               q={f.q}
               set={(q) => filter({ q })}
@@ -623,15 +648,6 @@ export default function App() {
             {!page && (
               <button className="mobileFilter" onClick={() => show("filter")}>
                 <Filter /> Filters
-              </button>
-            )}
-            {!page && flags.enableProfilePersonalization && (
-              <button
-                className="primary profileShortcut"
-                aria-haspopup="dialog"
-                onClick={() => show("profile")}
-              >
-                <Github aria-hidden="true" /> Personalize with GitHub
               </button>
             )}
           </div>
@@ -747,7 +763,8 @@ export default function App() {
           {!page && <ActiveFilters f={f} filter={filter} />}
           <div className="row spread listHead">
             <strong aria-live="polite">
-              {results.length.toLocaleString("en-US")} issues
+              {results.length.toLocaleString("en-US")}{" "}
+              {results.length === 1 ? "issue" : "issues"}
             </strong>
             <div className="row">
               <Select
@@ -1012,6 +1029,7 @@ export default function App() {
       <Suspense fallback={<p role="status">Opening…</p>}>
         {flags.enableFirstContributionMode && modal === "first" && (
           <FirstIssue
+            strict={f.swoc}
             rows={rows}
             local={setup ? { ...local, profile: setup } : local}
             update={update}
@@ -1172,6 +1190,18 @@ export default function App() {
             projects. Indexed {coverage.indexed} issues. Checked{" "}
             {coverage.checked} deeply. Awaiting analysis · {coverage.pending}.
           </p>
+          {flags.enableImprovedCoverage && coverage.failuresByStage && (
+            <p>
+              At collection · {coverage.assigned} assigned ·{" "}
+              {coverage.available} likely available · {coverage.expired} expired
+              · {coverage.descriptionsPending} summaries awaiting refresh ·{" "}
+              {coverage.cooling ?? 0} awaiting another check after repeated
+              discrepancies.{" "}
+              {Object.entries(coverage.failuresByStage)
+                .map(([k, v]) => k + " failures · " + v)
+                .join(", ")}
+            </p>
+          )}
           {flags.enableImprovedCoverage && coverage.attempts !== undefined && (
             <p>
               Last run · {coverage.attempts} checks attempted ·{" "}
