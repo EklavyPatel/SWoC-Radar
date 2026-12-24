@@ -2,6 +2,8 @@
 
 **Find your next contribution.** · [Open SWoC Radar](https://eklavypatel.github.io/SWoC-Radar/)
 
+I built SWoC Radar for the Social Winter of Code Season 7 Codex Onboarding Challenge.
+
 Finding an unclaimed issue during Social Winter of Code can mean visiting dozens of repositories, checking assignments, scrolling through discussions and looking for open pull requests. SWoC Radar collects those public signals and lets you compare opportunities against your skills in one searchable view.
 
 [Mobile discovery](submission/screenshots/live/mobile.png) · [Personalized results](submission/screenshots/live/personalized.png) · [Evidence](submission/screenshots/live/evidence.png) · [Saved issues](submission/screenshots/live/saved.png) · [Projects](submission/screenshots/live/projects.png)
@@ -126,6 +128,8 @@ No analytics, registration, automatic comments or assignment requests. Issue tex
 
 ## Development history
 
-Codex inspected the public directory, implemented the collector and interface, wrote regression tests, and exercised phone and desktop workflows with Playwright. See [session notes](submission/codex-usage.md), [agent instructions](CODEX.md) and [verified status](STATUS.md). Future work includes broader language coverage, more project-specific label rules and longer live validation of budget fairness. Contributions should include tests for each behavior change.
+Codex inspected the public directory, implemented the collector and interface, wrote regression tests, and exercised phone and desktop workflows with Playwright. See [session notes](submission/codex-usage.md), [agent instructions](CODEX.md) and [verified status](STATUS.md). Future work includes broader language coverage, more project-specific label rules and longer live validation of budget fairness.
 
-MIT licensed. Independent community tool for SWoC contributors. Availability is estimated from public GitHub information. Always confirm on GitHub before starting work.
+© 2026 Eklavy Patel. All rights reserved.
+
+Independent community tool for SWoC contributors. Availability is estimated from public GitHub information. Always confirm on GitHub before starting work.

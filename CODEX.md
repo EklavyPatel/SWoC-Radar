@@ -2,6 +2,8 @@
 This independent Season 7 tool helps a contributor select an issue and verify the evidence on GitHub. Optimize for that path on phones and desktops.
 
 ## Boundaries
+This is Eklavy Patel’s personal Codex Onboarding Challenge submission. Preserve the copyright notice and third-party notices. Do not add a project license without explicit approval.
+
 Keep development local. No publication, remote writes, messages, claims, telemetry or form submissions without new user instructions. Use only public, read-only discovery. Keep tokens out of Vite, logs and snapshots. Do not commit state, .env or generated data. Never seed production with fixtures. Do not scrape around access controls.
 
 ## Change map
