@@ -1,5 +1,6 @@
+import { captureTracking, normalize } from "./analytics";
 import { programBadge } from "./program";
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { experience, interests, tech, type Local, type Profile } from "./data";
 import { Select, Sheet, toggle, SkillOptions } from "./controls";
 import ProfileReview from "./ProfileReview";
@@ -28,6 +29,19 @@ export default function FirstIssue({
   const [extra, allow] = useState<string[]>([]);
   const [only, setOnly] = useState(strict);
   const picks = step === 4 ? shortlist(rows, p, time, extra, only) : [];
+  const submission = useRef<ReturnType<typeof captureTracking>>(undefined);
+  useEffect(() => {
+    if (step !== 4 || !submission.current) return;
+    const track = submission.current;
+    submission.current = undefined;
+    track("recommendations_generated", {
+      result_count: picks.length,
+      has_results: picks.length ? "yes" : "no",
+      experience_level: normalize(p.experience),
+      skill_count: p.skills.length,
+      swoc_only: only ? "yes" : "no",
+    });
+  }, [step, picks.length, p.experience, p.skills.length, only]);
   const later = () => {
     update({ draft: { profile: p, step, time }, done: true });
     close();
@@ -155,6 +169,7 @@ export default function FirstIssue({
                         <p>{r.explanation}</p>
                       </details>
                       <IssueCard
+                        origin="recommendations"
                         {...r}
                         local={{ ...local, profile: p }}
                         update={update}
@@ -208,6 +223,7 @@ export default function FirstIssue({
             className="primary"
             onClick={() => {
               if (step < 4) {
+                if (step === 3) submission.current = captureTracking();
                 go(step + 1);
                 document.querySelector("dialog")?.scrollTo?.(0, 0);
               } else {

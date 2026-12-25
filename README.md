@@ -154,7 +154,11 @@ CI runs credential-free checks. Refresh Radar runs on application changes to mai
 
 ## Privacy and limitations
 
-No analytics, registration, automatic comments or assignment requests. Issue Markdown renders through an allowlist of React elements. Raw HTML and automatic image loads are disabled. Never share state/cache, tokens, local notes or .env files. Public snapshots contain issue excerpts, relevant links and public assignee logins. Private or offline work may be invisible. English rules can miss indirect claims, ambiguous PR references and repository-specific conventions. Stale records and unscanned projects need manual verification. An unavailable snapshot displays recovery guidance.
+Optional Google Analytics 4 uses cookies after opt-in on the production site to measure visits, returns and feature use. Change consent in Preferences. Search text, usernames, issue links and notes are excluded. No registration, automatic comments or assignment requests.
+
+Set the Actions repository variable `VITE_GA4_MEASUREMENT_ID` to the web stream ID to enable the choice. Leave it empty to disable analytics. Turn off Enhanced measurement in the stream, including browser history page views, outbound clicks, site search and forms. Radar sends manual page views and selected interactions only.
+
+Issue Markdown renders through an allowlist of React elements. Raw HTML and automatic image loads are disabled. Never share state/cache, tokens, local notes or .env files. Public snapshots contain issue excerpts, relevant links and public assignee logins. Private or offline work may be invisible. English rules can miss indirect claims, ambiguous PR references and repository-specific conventions. Stale records and unscanned projects need manual verification. An unavailable snapshot displays recovery guidance.
 
 ## Development history
 

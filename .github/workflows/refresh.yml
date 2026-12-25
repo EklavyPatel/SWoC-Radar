@@ -63,6 +63,8 @@ jobs:
           [[ "$base" =~ ^/([a-zA-Z0-9._-]+/)*$ ]]
           echo "PAGES_BASE=$base" >> "$GITHUB_ENV"
       - run: npm run build -- --base="$PAGES_BASE"
+        env:
+          VITE_GA4_MEASUREMENT_ID: ${{ vars.VITE_GA4_MEASUREMENT_ID }}
       - run: npx playwright install --with-deps chromium
       - run: SMOKE=1 npm run e2e -- --grep 'production smoke'
       - uses: actions/upload-artifact@v4

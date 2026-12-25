@@ -1,3 +1,4 @@
+import { issueLink, trackEvent, type IssueSource } from "./analytics";
 import { program, programBadge } from "./program";
 import { personalized, scopeOf } from "./fit";
 import { overlay } from "./overlay";
@@ -75,6 +76,7 @@ type Props = Row & {
   full?: boolean;
   toggleCompare?: (id: number) => void;
   tracking?: boolean;
+  origin?: IssueSource;
 };
 export function Badge({ i }: { i: Issue }) {
   if (i.liveClosed) return <span className="badge">Closed · GitHub</span>;
@@ -96,6 +98,7 @@ export const IssueCard = memo(function IssueCard({
   update,
   compact,
   tracking,
+  origin = "other",
   comparing,
   full,
   toggleCompare,
@@ -112,12 +115,14 @@ export const IssueCard = memo(function IssueCard({
     if (saved) delete bookmarks[i.id];
     else bookmarks[i.id] = ref;
     update({ bookmarks });
+    if (!saved) trackEvent("issue_saved");
   }
   function track(stage: string, note = "") {
     const tracker = { ...local.tracker };
     if (stage) tracker[i.id] = { ...ref, stage, note };
     else delete tracker[i.id];
     update({ tracker });
+    if (stage && !tracked) trackEvent("tracker_added");
   }
   const save = (
     <button
@@ -129,12 +134,13 @@ export const IssueCard = memo(function IssueCard({
       <Bookmark fill={saved ? "currentColor" : "none"} />
     </button>
   );
-  const github = (
+  const github = (from: IssueSource) => (
     <a
       className="github"
       target="_blank"
       rel="noopener noreferrer"
       href={i.url}
+      {...issueLink(from, i)}
     >
       Open on GitHub <ArrowUpRight />
     </a>
@@ -426,7 +432,7 @@ export const IssueCard = memo(function IssueCard({
           <ShieldCheck />
           View evidence
         </button>
-        {github}
+        {github(origin)}
       </div>
       {tracking && personal}
       {detail && (
@@ -440,14 +446,19 @@ export const IssueCard = memo(function IssueCard({
             Participation rules vary by project. Confirm eligibility with the
             maintainer before contributing.{" "}
             {i.instruction && (
-              <a href={i.instruction} target="_blank" rel="noreferrer">
+              <a
+                href={i.instruction}
+                {...issueLink("drawer", i.instruction)}
+                target="_blank"
+                rel="noreferrer"
+              >
                 Project instructions
               </a>
             )}{" "}
             {i.program.length > 0 && "Program labels · " + i.program.join(", ")}
           </p>
           <div className="row wrap">
-            {github}
+            {github("drawer")}
             {save}
             {!tracked && personal}
           </div>
@@ -473,7 +484,12 @@ export const IssueCard = memo(function IssueCard({
                 )}
                 <Markdown body={i.description} />
                 {i.truncated !== false && (
-                  <a href={i.url} target="_blank" rel="noreferrer">
+                  <a
+                    href={i.url}
+                    {...issueLink("drawer", i)}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
                     Snapshot excerpt · Read full issue on GitHub ↗
                   </a>
                 )}

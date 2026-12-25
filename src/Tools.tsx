@@ -1,3 +1,4 @@
+import { issueLink } from "./analytics";
 import { flags } from "./features";
 import { useMemo, useState, type ReactNode } from "react";
 import {
@@ -138,7 +139,12 @@ function Comparison({
             {p.full} #{i.number}
           </small>
           <br />
-          <a href={i.url} target="_blank" rel="noreferrer">
+          <a
+            href={i.url}
+            {...issueLink("comparison", i)}
+            target="_blank"
+            rel="noreferrer"
+          >
             {i.title} <ArrowUpRight />
           </a>
         </>
@@ -393,7 +399,14 @@ export function Tools({
   const cards = (items: Row[]) => (
     <>
       {items.slice(0, limit).map((r) => (
-        <IssueCard key={r.i.id} {...r} local={local} update={update} compact />
+        <IssueCard
+          origin={modal === "daily" ? "daily_picks" : "other"}
+          key={r.i.id}
+          {...r}
+          local={local}
+          update={update}
+          compact
+        />
       ))}
       {items.length > limit && (
         <button className="primary" onClick={() => more(limit + 10)}>

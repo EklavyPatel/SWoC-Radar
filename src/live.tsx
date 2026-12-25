@@ -1,3 +1,4 @@
+import { captureTracking, issueLink } from "./analytics";
 import { LiveSync } from "./overlay";
 import { useContext, useEffect, useRef, useState, lazy, Suspense } from "react";
 import { RefreshCw } from "lucide-react";
@@ -46,6 +47,17 @@ export default function Live({
     controller.current = c;
     start(true);
     fail("");
+    const track = captureTracking();
+    const finished = (message?: string) =>
+      track("live_verification", {
+        outcome: !message
+          ? "success"
+          : /limit|budget/i.test(message)
+            ? "rate_limited"
+            : /not found|moved|unavailable/i.test(message)
+              ? "unavailable"
+              : "error",
+      });
     try {
       const r = await check(i, repo, c.signal);
       if (!c.signal.aborted) {
@@ -53,9 +65,13 @@ export default function Live({
         observed(r);
         set(r);
         expire(false);
+        finished(r.error);
       }
     } catch (e) {
-      if (!c.signal.aborted) fail(problem(e));
+      if (!c.signal.aborted) {
+        fail(problem(e));
+        finished(problem(e));
+      }
     } finally {
       start(false);
     }
@@ -86,7 +102,12 @@ export default function Live({
         {error && (
           <p>
             {error} Previous evidence retained.{" "}
-            <a href={i.url} target="_blank" rel="noreferrer">
+            <a
+              href={i.url}
+              {...issueLink("drawer", i)}
+              target="_blank"
+              rel="noreferrer"
+            >
               Open GitHub
             </a>
           </p>

@@ -1,3 +1,4 @@
+import { issueLink } from "./analytics";
 import { useState, type ReactNode } from "react";
 import { marked, type Token } from "marked";
 export function safeLink(raw: string) {
@@ -69,7 +70,13 @@ function nodes(tokens: Token[], depth = 0): ReactNode {
       case "link": {
         const url = safeLink(t.href);
         return url ? (
-          <a href={url} key={k} target="_blank" rel="noopener noreferrer">
+          <a
+            href={url}
+            {...issueLink("drawer", url)}
+            key={k}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
             {inner()}
           </a>
         ) : (

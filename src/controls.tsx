@@ -1,3 +1,5 @@
+import { analyticsAvailable } from "./analytics";
+import { AnalyticsChoice } from "./AnalyticsChoice";
 import { flags } from "./features";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { motion } from "motion/react";
@@ -124,6 +126,7 @@ export function Preferences({
   }
   return (
     <Sheet title="Preferences" close={close}>
+      {analyticsAvailable && <AnalyticsChoice />}
       <div className="steps" aria-hidden>
         {[0, 1, 2].map((n) => (
           <i key={n} className={step >= n ? "filled" : ""} />

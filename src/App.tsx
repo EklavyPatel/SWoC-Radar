@@ -1,3 +1,12 @@
+import {
+  activation,
+  analyticsAvailable,
+  analyticsEnabled,
+  captureTracking,
+  issueLink,
+  trackEvent,
+} from "./analytics";
+import { AnalyticsChoice } from "./AnalyticsChoice";
 import { program } from "./program";
 import { Responses } from "./Responses";
 import { LiveSync, overlay } from "./overlay";
@@ -14,6 +23,7 @@ import {
   useEffect,
   useMemo,
   useState,
+  useRef,
   type ReactNode,
 } from "react";
 import { useLocation } from "react-router-dom";
@@ -103,6 +113,8 @@ function SearchBox({
   set: (q: string) => void;
   placeholder: string;
 }) {
+  const timer = useRef<number>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
   return (
     <div className="search row">
       <Search />
@@ -111,7 +123,14 @@ function SearchBox({
         aria-label="Search"
         value={q}
         placeholder={placeholder}
-        onChange={(e) => set(e.target.value)}
+        onChange={(e) => {
+          set(e.target.value);
+          window.clearTimeout(timer.current);
+          if (analyticsEnabled() && e.target.value.trim()) {
+            const track = captureTracking();
+            timer.current = window.setTimeout(() => track("search_used"), 700);
+          }
+        }}
       />
       <kbd>/</kbd>
     </div>
@@ -122,7 +141,7 @@ export default function App() {
     [data, setData] = useState<Data>(),
     [error, fail] = useState(false),
     [storage, warn] = useState(false);
-  const [modal, show] = useState(""),
+  const [modal, setModal] = useState(""),
     [f, set] = useState(blank),
     [compact, view] = useState(false),
     [limit, more] = useState(20),
@@ -305,6 +324,13 @@ export default function App() {
     [indexed, data, checks, profile, baseline, tick],
   );
   const [compare, choose] = useState<number[]>([]);
+  function show(next: string) {
+    if (next === "first") trackEvent("first_issue_started");
+    if (next === "daily") trackEvent("daily_picks_opened");
+    if (next === "compare" && compare.length >= 2)
+      trackEvent("issues_compared", { issue_count: compare.length });
+    setModal(next);
+  }
   const toggleCompare = useCallback(
     (id: number) =>
       choose((ids) =>
@@ -488,8 +514,10 @@ export default function App() {
         </p>
         <h3>Privacy</h3>
         <p>
-          Preferences, bookmarks and tracker notes stay in this browser. No
-          account or analytics. Reset local data from Preferences.{" "}
+          Preferences, bookmarks and tracker notes stay in this browser.
+          Optional Google Analytics uses cookies after opt-in to measure visits
+          and feature use. It excludes search text, usernames and issue links.
+          Change consent or reset local data in Preferences.{" "}
           {(flags.enableProfilePersonalization ||
             flags.enableLiveVerification) &&
             "Optional public lookups send the requested profile or issue path directly to GitHub only when you ask."}
@@ -739,7 +767,12 @@ export default function App() {
           {page >= 2 &&
             missing.map(([id, r]) => (
               <div className="panel my-3" key={id}>
-                <a href={r.url}>{r.title}</a>
+                <a
+                  href={r.url}
+                  {...issueLink(page === 3 ? "tracker" : "saved", r.url)}
+                >
+                  {r.title}
+                </a>
                 <p>
                   {!data
                     ? "Inventory unavailable. Open the saved link to check its status."
@@ -810,6 +843,7 @@ export default function App() {
                     local={local}
                     compact={false}
                     tracking={false}
+                    origin="discover"
                     comparing={compare.includes(r.i.id)}
                     full={compare.length >= 3}
                     toggleCompare={toggleCompare}
@@ -829,6 +863,13 @@ export default function App() {
                 {...r}
                 compact={compact}
                 tracking={page === 3}
+                origin={
+                  page === 3
+                    ? "tracker"
+                    : page === 2 || deferred.quick === 6
+                      ? "saved"
+                      : "discover"
+                }
                 comparing={compare.includes(r.i.id)}
                 full={compare.length >= 3}
                 toggleCompare={toggleCompare}
@@ -916,6 +957,7 @@ export default function App() {
           <div className="row">
             <a
               className="sourceCode"
+              {...activation(() => trackEvent("star_github_clicked"))}
               aria-label="Star SWoC Radar on GitHub"
               aria-description={
                 data?.coverage.stars === undefined
@@ -958,6 +1000,7 @@ export default function App() {
         </div>
       </header>
       <main className="container">
+        {analyticsAvailable && <AnalyticsChoice pathname={pathname} />}
         {demo && (
           <div className="demo">
             Demonstration fixtures · Simulated GitHub data
@@ -1132,7 +1175,10 @@ export default function App() {
         <Sheet title="Since your last visit" close={() => show("")}>
           {updates.map(({ i, change }) => (
             <p key={i.id}>
-              <a href={i.url}>{i.title}</a> · {change}
+              <a href={i.url} {...issueLink("other", i)}>
+                {i.title}
+              </a>{" "}
+              · {change}
               {local.bookmarks[i.id] ? " · Saved" : ""}
             </p>
           ))}

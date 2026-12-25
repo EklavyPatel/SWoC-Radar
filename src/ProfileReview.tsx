@@ -1,3 +1,4 @@
+import { captureTracking } from "./analytics";
 import { useState, useEffect, useRef } from "react";
 import { z } from "zod";
 import { aliases, days, tech, type Profile } from "./data";
@@ -203,8 +204,16 @@ export default function ProfileReview({ profile, save }: Props) {
           note("");
           select([]);
           try {
+            const track = captureTracking();
             const result = await analyze(value, c.signal, sample);
-            if (!c.signal.aborted) set(result);
+            if (!c.signal.aborted) {
+              set(result);
+              track("github_personalized", {
+                repositories_examined: result.examined,
+                detected_skill_count: result.detected.length,
+                detailed_sampling: sample ? "yes" : "no",
+              });
+            }
           } catch (e) {
             if (!c.signal.aborted) fail(problem(e));
           } finally {
