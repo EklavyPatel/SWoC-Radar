@@ -164,6 +164,8 @@ Issue Markdown renders through an allowlist of React elements. Raw HTML and auto
 
 Codex inspected the public directory, implemented the collector and interface, wrote regression tests, and exercised phone and desktop workflows with Playwright. See [session notes](submission/codex-usage.md), [agent instructions](CODEX.md) and [verified status](STATUS.md). Future work includes broader language coverage, more project-specific label rules and longer live validation of budget fairness.
 
-© 2026 Eklavy Patel. All rights reserved.
+## License
+
+© 2026 Eklavy Patel. SWoC Radar is licensed under the [MIT License](LICENSE). Third-party dependencies and public GitHub content retain their respective terms.
 
 Independent community tool for SWoC contributors. Availability is estimated from public GitHub information. Always confirm on GitHub before starting work.
