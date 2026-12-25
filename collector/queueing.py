@@ -50,11 +50,28 @@ def schedule(items, at, offset=0):
         yield item
 
 
-def pr_due(item, at):
-    return any(
-        e["kind"] in PR and elapsed(e.get("at"), at) * 24 >= settings["prHours"]
-        for e in item.get("evidence", [])
-    )
+def renewal(item, at):
+    """Return (hours until expiry, PR-only) or None outside the renewal window."""
+    discussion = settings["evidenceHours"] - elapsed(item.get("verified"), at) * 24
+    state = settings["issueHours"] - elapsed(item.get("_stateAt"), at) * 24
+    if not item["complete"] or min(discussion, state) <= 0:
+        return 0, False
+    refs = [e for e in item.get("evidence", []) if e["kind"] in PR]
+    if item.get("prChecked") and not refs:
+        return 0, False
+    pull_left = float("inf")
+    if refs:
+        oldest = max(elapsed(e.get("at"), at) for e in refs)
+        oldest = max(oldest, elapsed(item.get("prChecked"), at))
+        pull_left = settings["prHours"] - oldest * 24
+
+    # Spread synchronized batches over several hourly runs. A full check
+    # includes PRs, so combine the work when both kinds are nearly due.
+    offset = item["id"] % 5
+    full = discussion <= 8 + offset or state <= 4 + offset
+    if full or pull_left <= 4 + item["id"] % 3:
+        return min(discussion, state, pull_left), not full
+    return None
 
 
 def renew(client, item, full, at):

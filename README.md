@@ -126,7 +126,7 @@ Python uses requests, Pydantic and the standard HTML parser. The client uses str
 
 Each scheduled run checks the official directory for additions and verifies new repository links before scanning them. Full reconciliation runs daily to recheck existing repositories, redirects and unavailable links. A failed directory read retains the previous registry.
 
-The default limits in config/settings.json are 3,200 calls per run, 30 remaining requests reserved, 1,800 deep candidates, 25 pages per list and 3,000 seconds. GitHub response headers can shorten a run. The collector is sequential, caches local ETags and backs off on secondary limits. CI carries only sanitized state between runners. Large inventories may require multiple cycles. See [troubleshooting](docs/troubleshooting.md).
+The default limits in config/settings.json are 3,200 calls per run, 30 remaining requests reserved, 1,800 deep candidates, 25 pages per list and 3,000 seconds. GitHub response headers can shorten a run. The collector is sequential, caches local ETags and backs off on secondary limits. CI carries only sanitized state between runners. Overdue checks run first. Spare capacity renews discussion evidence 8–12 hours before expiry and PR evidence 4–6 hours before expiry. Checks still expire after 24 and 8 hours respectively. Large inventories or delayed schedules may require multiple cycles. See [troubleshooting](docs/troubleshooting.md).
 
 ## Test and build
 
@@ -150,7 +150,7 @@ The production smoke test requires a collected snapshot. The lint command resolv
 
 ## GitHub Actions and Pages
 
-CI runs credential-free checks. Refresh Radar runs on application changes to main, manual dispatch and a two-hour schedule. The persistence job updates radar-data. The publisher synchronizes the tested site to gh-pages and requests a Pages build. **A successful remote refresh updates radar-data even when publication is disabled.** Reserve it solely for generated state. Pages deployment is enabled for EklavyPatel/SWoC-Radar. Set ENABLE_PAGES_DEPLOY=false to pause it. Other repositories require ENABLE_PAGES_DEPLOY=true. Read the [deployment guide](docs/deployment.md) before enabling Actions. Verify free usage allowances for your account and repository.
+CI runs credential-free checks. Refresh Radar runs on application changes to main, manual dispatch and an hourly schedule. The persistence job updates radar-data. The publisher synchronizes the tested site to gh-pages and requests a Pages build. **A successful remote refresh updates radar-data even when publication is disabled.** Reserve it solely for generated state. Pages deployment is enabled for EklavyPatel/SWoC-Radar. Set ENABLE_PAGES_DEPLOY=false to pause it. Other repositories require ENABLE_PAGES_DEPLOY=true. Read the [deployment guide](docs/deployment.md) before enabling Actions. Verify free usage allowances for your account and repository.
 
 ## Privacy and limitations
 

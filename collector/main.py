@@ -8,7 +8,7 @@ from pathlib import Path
 from uuid import uuid4
 from pydantic import BaseModel, ConfigDict
 from .analysis import eligibility, classify, labels, norm, skills, status, enrich
-from .queueing import elapsed, schedule, pr_due, renew
+from .queueing import elapsed, schedule, renewal, renew
 from .responses import aggregate
 from .content import fields, excerpt
 from .technology import evidence
@@ -203,6 +203,7 @@ def collect(client, state, args, at):
             del checkpoints[key]
     closed = state.setdefault("closed", {})
     failed, queues, issues = [], [], {}
+    early = []
     cursor = state.get("cursor", 0)
     start = cursor % len(projects) if type(cursor) is int else 0
     scanned = 0
@@ -258,14 +259,8 @@ def collect(client, state, args, at):
                     item["labels"], p["full"], item["description"]
                 )
             item.setdefault("_stateAt", item.get("verified") or at)
-            state_due = elapsed(item.get("_stateAt"), at) * 24 >= settings["issueHours"]
-            due = (
-                state_due
-                or not item["complete"]
-                or elapsed(item.get("verified"), at) * 24 >= settings["evidenceHours"]
-            )
-            partial = not due and pr_due(item, at)
-            if item["stale"] or due or partial:
+            plan = renewal(item, at)
+            if item["stale"] or (plan and plan[0] <= 0):
                 if item["complete"] and not item["stale"]:
                     expired.add(item["id"])
                 item.setdefault("_pending", at)
@@ -280,6 +275,7 @@ def collect(client, state, args, at):
                 ):
                     cooling += 1
                 elif not item["stale"]:
+                    partial = plan[1]
                     queue.append(
                         {**item, "priority": item["status"] == "LIKELY_AVAILABLE", "partial": partial}
                     )
@@ -288,6 +284,8 @@ def collect(client, state, args, at):
             else:
                 if item.get("_author") and item["comments"] == 0 and "teamReply" not in item:
                     item["teamReply"] = False
+                if plan:
+                    early.append((plan[0], item["id"], p["full"], plan[1]))
                 reused += 1
             issues[item["id"]] = item
         queues.append((p["full"], deque(schedule(queue, at, offsets.get(key, 1)))))
@@ -296,14 +294,21 @@ def collect(client, state, args, at):
     if not scanned and failed:
         raise Failure("no successful scans")
     by_id = {p["id"]: p for p in projects}
+    # Only spend spare capacity on fresh records. Keep their original
+    # evidence intact if a limit prevents starting the check.
+    early.sort(reverse=True)
     attempts = 0
     while (
-        any(q for _, q in queues)
+        (early or any(q for _, q in queues))
         and time.monotonic() < client.deadline
         and attempts < settings["candidates"]
         and client.count < client.budget
         and (client.remaining is None or client.remaining > settings["reserve"])
     ):
+        if not any(q for _, q in queues):
+            _, issue_id, full, partial = early.pop()
+            candidate = {**issues[issue_id], "_pending": at, "partial": partial}
+            queues = [(full, deque([candidate]))]
         for full, queue in queues:
             if (
                 time.monotonic() >= client.deadline
@@ -317,7 +322,11 @@ def collect(client, state, args, at):
             item.pop("priority", None)
             attempts += 1
             key = str(item["repo"])
-            offsets[key] = (offsets[key] + 1) % settings["fairEvery"]
+            proactive = issues[item["id"]]["complete"]
+            if proactive:
+                reused -= 1
+            else:
+                offsets[key] = (offsets[key] + 1) % settings["fairEvery"]
             try:
                 retry = bool(item.get("_retryState"))
                 item["_stage"] = "pull"
@@ -326,10 +335,8 @@ def collect(client, state, args, at):
                     renewed += 1
                 else:
                     item["_stage"] = "inventory"
-                    if (
-                        item.get("_retryState")
-                        or elapsed(item.get("_stateAt"), at) * 24 >= settings["issueHours"]
-                    ):
+                    state_age = elapsed(item.get("_stateAt"), at) * 24
+                    if retry or state_age >= settings["issueHours"] - (8 if proactive else 0):
                         current, _ = client.get(f"/repos/{full}/issues/{item['number']}")
                         if current["id"] != item["id"] or "pull_request" in current:
                             raise Failure("issue identity changed")
@@ -355,6 +362,11 @@ def collect(client, state, args, at):
                 item.pop("_repeatMismatch", None)
                 issues[item["id"]] = item
             except (Failure, ValueError, KeyError, TypeError) as e:
+                if proactive:
+                    fallback = issues[item["id"]]
+                    fallback["_pending"] = at
+                    status(fallback, False, [], at)
+                    fallback["competition"] = None
                 errors += 1
                 causes[item.get("_stage", "inventory")] += 1
                 if str(e) in {"comment count changed", "assignment changed"} and item["id"] in issues:
