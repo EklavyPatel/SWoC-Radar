@@ -124,7 +124,9 @@ flowchart LR
 
 Python uses requests, Pydantic and the standard HTML parser. The client uses strict TypeScript, React, Vite, Tailwind CSS, Lucide, Motion, React Router HashRouter, Zod and native dialog controls. No server, database, paid model or normal-use authentication is required. [Architecture details](docs/architecture.md) explain reconciliation and retention.
 
-The default limits in config/settings.json are 1,450 calls per run, 30 remaining requests reserved, 900 deep candidates, 25 pages per list and 3,000 seconds. GitHub response headers can shorten a run. The collector is sequential, caches local ETags and backs off on secondary limits. CI carries only sanitized state between runners. Large inventories may require multiple cycles. See [troubleshooting](docs/troubleshooting.md).
+Each scheduled run checks the official directory for additions and verifies new repository links before scanning them. Full reconciliation runs daily to recheck existing repositories, redirects and unavailable links. A failed directory read retains the previous registry.
+
+The default limits in config/settings.json are 3,200 calls per run, 30 remaining requests reserved, 1,800 deep candidates, 25 pages per list and 3,000 seconds. GitHub response headers can shorten a run. The collector is sequential, caches local ETags and backs off on secondary limits. CI carries only sanitized state between runners. Large inventories may require multiple cycles. See [troubleshooting](docs/troubleshooting.md).
 
 ## Test and build
 

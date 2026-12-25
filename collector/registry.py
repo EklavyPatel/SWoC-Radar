@@ -99,17 +99,15 @@ def directory(render):
 
 def registry(client, state, at, args):
     old = state.get("repos", [])
-    if (
+    incremental = (
         old
         and not args.urls
         and not args.manual
         and not args.refresh
         and age(state.get("registryAt"), at) < 1
-    ):
-        return old
+    )
     sources = {}
     state["warning"] = ""
-    state["unavailable"] = []
     transient = False
     if not args.manual:
         try:
@@ -118,16 +116,27 @@ def registry(client, state, at, args):
             state["warning"] = (
                 f"Directory import failed ({type(e).__name__}). Using retained or manual projects."
             )
-            sources = {p["full"].lower(): p for p in old}
+            incremental = bool(old)
+    if not incremental:
+        state["unavailable"] = []
     urls = read("config/repositories.json")
     if args.urls:
         urls += args.urls.read_text().splitlines()
     for url in urls:
         if url.strip():
             sources.setdefault(normalize(url).lower(), dict(source="manual"))
-    state["discovered"] = len(sources)
-    result = {}
+    if not state["warning"]:
+        state["discovered"] = len(sources)
+    # Keep directory aliases separately from GitHub's canonical names. Only
+    # a full daily reconciliation can remove a repository or advance registryAt.
+    known = set(state.get("registryNames", [])) if incremental else set()
+    result = {p["id"]: p for p in old} if incremental else {}
+    if incremental:
+        known.update(p["full"].lower() for p in old)
+        known.update(state.get("unavailable", []))
     for name, meta in sources.items():
+        if name in known:
+            continue
         try:
             repo, _ = client.get("/repos/" + name)
             if repo["private"]:
@@ -155,7 +164,7 @@ def registry(client, state, at, args):
         except (Failure, ValueError, KeyError, TypeError) as e:
             log(repository=name, error=str(e) if isinstance(e, Failure) else type(e).__name__)
             if isinstance(e, Failure) and str(e) == "HTTP 404":
-                state["unavailable"].append(name)
+                state.setdefault("unavailable", []).append(name)
             else:
                 transient = True
                 state["warning"] = (
@@ -167,7 +176,8 @@ def registry(client, state, at, args):
     if not result or len(result) < len(old) * (1 - settings["maxReduction"]):
         state["warning"] = "Registry refresh rejected an empty or unexpectedly reduced list."
         return old
-    # One unavailable listing should not trigger a full import every two hours.
     if not transient and not state["warning"]:
-        state["registryAt"] = at
+        state["registryNames"] = sorted(known.union(sources))
+        if not incremental:
+            state["registryAt"] = at
     return list(result.values())

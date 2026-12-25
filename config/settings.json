@@ -1,8 +1,8 @@
 {
-  "requests": 1450,
+  "requests": 3200,
   "reserve": 30,
   "pages": 25,
-  "candidates": 900,
+  "candidates": 1800,
   "seconds": 3000,
   "evidenceHours": 24,
   "fullDays": 5,
