@@ -111,7 +111,15 @@ def test_team_stats(size, answers, rate):
     p = {"id": 1}
     items = []
     for n in range(size):
-        i = dict(repo=1, id=n, _author=1, created="2026-12-12T00:00:00Z", complete=True, stale=False)
+        i = dict(
+            repo=1,
+            id=n,
+            _author=1,
+            _association="NONE",
+            created="2026-12-12T00:00:00Z",
+            complete=True,
+            stale=False,
+        )
         c = dict(
             user={"id": 2},
             created_at=f"2026-12-12T{n:02}:00:00Z",

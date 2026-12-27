@@ -9,7 +9,7 @@ from uuid import uuid4
 from pydantic import BaseModel, ConfigDict
 from .analysis import eligibility, classify, labels, norm, skills, status, enrich
 from .queueing import elapsed, schedule, renewal, renew
-from .responses import aggregate
+from .responses import aggregate, identity, migrate_responses, observe, reset as reset_response
 from .content import fields, excerpt
 from .technology import evidence
 from .migration import pending, recover, targets
@@ -33,6 +33,7 @@ class Record(BaseModel):
     locked: bool
     state: str
     user: dict | None = None
+    author_association: str | None = None
 
 
 def inventory_item(raw, project, previous, at):
@@ -60,7 +61,8 @@ def inventory_item(raw, project, previous, at):
     issue = dict(
         id=r.id,
         _stateAt=at,
-        _author=(r.user or {}).get("id"),
+        _author=identity(raw),
+        _association=r.author_association,
         repo=project["id"],
         number=r.number,
         title=r.title,
@@ -107,6 +109,8 @@ def inventory_item(raw, project, previous, at):
             previous.get(k) == issue[k]
             for k in ("updated", "repo", "url", "assignees", "comments", "blocked", "labels", "locked")
         ):
+            if any(previous.get(k) != issue[k] for k in ("_author", "_association")):
+                reset_response(previous)
             return {
                 **previous,
                 **{
@@ -114,6 +118,7 @@ def inventory_item(raw, project, previous, at):
                     for k in (
                         "_stateAt",
                         "_author",
+                        "_association",
                         "checked",
                         "skills",
                         "skillLabels",
@@ -183,6 +188,7 @@ def collect(client, state, args, at):
     for record in state.get("issues", []):
         previous[record["repo"]][record["id"]] = record
     recovered = recover(state.get("issues", []))
+    migrate_responses(state.get("issues", []), at, client.deadline)
     spare = max(0, client.budget - client.count - len(projects) - settings["pages"])
     reconcile = targets(previous, spare)
     causes = Counter()
@@ -283,8 +289,8 @@ def collect(client, state, args, at):
                 status(item, False, [], at)
                 item["competition"] = None
             else:
-                if item.get("_author") and item["comments"] == 0 and "teamReply" not in item:
-                    item["teamReply"] = False
+                if item["comments"] == 0 and item.get("_responsePending"):
+                    observe(item, [], at)
                 if plan:
                     early.append((plan[0], item["id"], p["full"], plan[1]))
                 reused += 1
