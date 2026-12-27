@@ -1,4 +1,4 @@
-import { issueLink } from "./analytics";
+import { issueLink, trackEvent } from "./analytics";
 import { flags } from "./features";
 import { useMemo, useState, type ReactNode } from "react";
 import {
@@ -383,6 +383,8 @@ export function Tools({
         "Go to " + n,
         () => {
           close();
+          if (k === 1 && page !== 1)
+            trackEvent("project_discovery_opened", { source: "navigation" });
           navigate(k ? "/" + n.toLowerCase() : "/");
         },
       ],

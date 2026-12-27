@@ -8,7 +8,7 @@ import {
 } from "./analytics";
 import { AnalyticsChoice } from "./AnalyticsChoice";
 import { program } from "./program";
-import { Responses } from "./Responses";
+import { preference } from "./contribution";
 import { LiveSync, overlay } from "./overlay";
 import type { Verification } from "./verify";
 import { matching, decode } from "./discovery";
@@ -35,6 +35,7 @@ import {
   Activity,
   AlertCircle,
   WandSparkles,
+  Lightbulb,
   FolderGit2,
   Github,
   Bookmark,
@@ -70,7 +71,6 @@ import {
   ago,
   changes,
   statuses,
-  tech,
   type Data,
   type Local,
   type Profile,
@@ -81,6 +81,7 @@ import { rankIssue, types, scale } from "./score";
 import { IssueCard } from "./issue";
 import { Preferences, Sheet, Select } from "./controls";
 
+const Projects = lazy(() => import("./Projects"));
 const FirstIssue = lazy(() => import("./FirstIssue"));
 const ProfileReview = lazy(() => import("./ProfileReview"));
 
@@ -469,13 +470,59 @@ export default function App() {
       }
     />
   );
-  const projects = data?.repos.filter(
-    (p) =>
-      [p.project, p.full, p.description, ...p.skills, ...p.stack]
-        .join(" ")
-        .toLowerCase()
-        .includes(q) &&
-      (f.skill === blank.skill || p.skills.includes(f.skill)),
+  const ideaCount = useMemo(() => {
+    if (!data) return 0;
+    const unavailable = new Set(
+      [...(data.coverage.unavailable ?? []), ...data.coverage.failed].map((x) =>
+        x.toLowerCase(),
+      ),
+    );
+    const now = Date.now();
+    return data.repos.filter(
+      (p) =>
+        preference(p, now, unavailable.has(p.full.toLowerCase())).mode ===
+        "IDEAS_WELCOME",
+    ).length;
+  }, [data, tick]);
+  const projectsPage = page === 1;
+  const ideasPage =
+    projectsPage && new URLSearchParams(search).get("view") === "ideas";
+  const switcher = (
+    <div
+      className="discoverySwitch"
+      role="group"
+      aria-label="Discover contributions"
+    >
+      <a href="#/" aria-current={!page ? "page" : undefined}>
+        <CircleDot />
+        Find issues
+      </a>
+      <a
+        href="#/projects"
+        aria-current={projectsPage && !ideasPage ? "page" : undefined}
+        {...activation(() => {
+          if (!projectsPage || ideasPage)
+            trackEvent("project_discovery_opened", { source: "switch" });
+        })}
+      >
+        <FolderGit2 />
+        Explore projects
+      </a>
+      <a
+        href="#/projects?view=ideas"
+        aria-current={ideasPage ? "page" : undefined}
+        {...activation(() => {
+          if (!ideasPage)
+            trackEvent("idea_projects_viewed", {
+              source: "switch",
+              result_count: ideaCount,
+            });
+        })}
+      >
+        <Lightbulb />
+        Open to ideas
+      </a>
+    </div>
   );
   const updates = rows.filter((r) => r.change);
   const missing = Object.entries(
@@ -490,11 +537,18 @@ export default function App() {
       <div className="panel prose">
         <h2>How Radar works</h2>
         <p>
-          Independent Season 7 issue discovery. Public GitHub snapshots are
-          periodic. Check the{" "}
+          Independent Season 7 project and issue discovery. Public GitHub
+          snapshots are periodic. Check the{" "}
           <a href="https://www.swoc.in/projects">official project directory</a>{" "}
           and each project’s contribution rules. A program label never
           guarantees points.
+        </p>
+        <h3>Project guidance</h3>
+        <p>
+          Open to ideas requires an explicit public invitation. Check the quoted
+          source in each project before starting work. Missing or expired
+          guidance means the preference is unknown. Idea drafts stay in the open
+          drawer until you close it.
         </p>
         <h3>What the signals mean</h3>
         <p>
@@ -525,68 +579,25 @@ export default function App() {
       </div>
     );
   else if (page === 1)
-    body = (
-      <>
-        <div className="projectTools">
-          <SearchBox
-            q={f.q}
-            set={(q) => filter({ q })}
-            placeholder="Search projects"
-          />
-          <Select
-            name="Technology"
-            options={[blank.skill, ...tech]}
-            value={f.skill}
-            set={(skill) => filter({ skill })}
-          />
-        </div>
-        <div className="projects">
-          {projects?.slice(0, limit).map((p) => {
-            const issues = grouped.projects.get(p.id) || [];
-            return (
-              <div key={p.id} className="panel">
-                <h2>{p.project}</h2>
-                <a href={p.url} target="_blank" rel="noreferrer">
-                  {p.full} ↗
-                </a>
-                <p>{p.description}</p>
-                <div className="row wrap tags">
-                  {[...new Set([...p.stack, ...p.skills])].map((s) => (
-                    <span key={s}>{s}</span>
-                  ))}
-                </div>
-                <p>
-                  {issues.length} indexed ·{" "}
-                  {issues.filter((r) => r.i.difficulty === "Beginner").length}{" "}
-                  beginner ·{" "}
-                  {
-                    issues.filter((r) => r.i.status === "LIKELY_AVAILABLE")
-                      .length
-                  }{" "}
-                  likely available ·{" "}
-                  {issues.filter((r) => !r.i.complete).length} unchecked
-                </p>
-                <Responses project={p} />
-                <p>
-                  {p.active ? "Last scan " + ago(p.scanned) : "Inactive"} ·{" "}
-                  {p.source}
-                </p>
-                <div className="row wrap">
-                  <a
-                    className="primary"
-                    href={"#/?repo=" + encodeURIComponent(p.full)}
-                  >
-                    View issues <ArrowUpRight />
-                  </a>
-                  {p.official && <a href={p.official}>Directory</a>}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-        {!projects?.length && <p>No projects found.</p>}
-      </>
-    );
+    body = data ? (
+      <Suspense
+        fallback={
+          <div className="loading" role="status">
+            Loading projects…
+          </div>
+        }
+      >
+        <Projects
+          data={data}
+          groups={grouped.projects}
+          profile={profile}
+          search={search}
+          tick={tick}
+          edit={() => show("prefs")}
+          SearchBox={SearchBox}
+        />
+      </Suspense>
+    ) : null;
   else
     body = (
       <div className={page === 0 ? "workspace" : ""}>
@@ -602,19 +613,7 @@ export default function App() {
                 </div>
                 <h1>Find your next contribution.</h1>
                 <p className="mastCopy">
-                  {profile.skills.length ? (
-                    <>
-                      Your feed is personalized for{" "}
-                      {profile.skills.slice(0, 3).join(", ")}
-                      {profile.skills.length > 3
-                        ? " +" + (profile.skills.length - 3)
-                        : ""}
-                      .{" "}
-                      <button onClick={() => show("prefs")}>Edit skills</button>
-                    </>
-                  ) : (
-                    "Discover issues that match your skills and check whether someone is already working on them."
-                  )}
+                  Discover issues, explore SWoC projects or bring your own idea.
                 </p>
                 <div className="mastActions">
                   {flags.enableFirstContributionMode && (
@@ -626,13 +625,47 @@ export default function App() {
                       <WandSparkles aria-hidden="true" /> Find my first issue
                     </button>
                   )}
+                  <a
+                    className="choice"
+                    href="#/projects"
+                    {...activation(() =>
+                      trackEvent("project_discovery_opened", {
+                        source: "home",
+                      }),
+                    )}
+                  >
+                    <FolderGit2 /> Explore projects
+                  </a>
+                  <a
+                    className="ideaEntry"
+                    href="#/projects?view=ideas"
+                    {...activation(() =>
+                      trackEvent("idea_projects_viewed", {
+                        source: "home",
+                        result_count: ideaCount,
+                      }),
+                    )}
+                  >
+                    <Lightbulb />
+                    Bring your own idea
+                  </a>
+                </div>
+                <div className="personalEntry row wrap">
                   {flags.enableProfilePersonalization && (
                     <button
-                      className="choice"
                       aria-haspopup="dialog"
                       onClick={() => show("profile")}
                     >
-                      <Github aria-hidden="true" /> Personalize with GitHub
+                      <Github />
+                      Personalize with GitHub
+                    </button>
+                  )}
+                  {profile.skills.length > 0 && (
+                    <button onClick={() => show("prefs")}>
+                      Edit skills · {profile.skills.slice(0, 2).join(", ")}
+                      {profile.skills.length > 2
+                        ? " +" + (profile.skills.length - 2)
+                        : ""}
                     </button>
                   )}
                 </div>
@@ -640,7 +673,7 @@ export default function App() {
                   <div className="row metrics wrap">
                     <span>
                       <FolderGit2 />
-                      {data.repos.length} repos
+                      {data.repos.length} projects
                     </span>
                     <span>
                       <CircleDot />
@@ -651,11 +684,18 @@ export default function App() {
                       {grouped.counts.get("LIKELY_AVAILABLE") || 0} likely
                       available
                     </span>
+                    {ideaCount > 0 && (
+                      <span>
+                        <Lightbulb />
+                        {ideaCount} welcome ideas
+                      </span>
+                    )}
                   </div>
                 )}
               </div>
             </div>
           )}
+          {!page && switcher}
           {!page && data && (
             <div className="miniTools row spread">
               <button className="refresh" onClick={() => show("coverage")}>
@@ -944,6 +984,13 @@ export default function App() {
               const Icon = symbols[k];
               return (
                 <a
+                  {...(k === 1 && page !== 1
+                    ? activation(() =>
+                        trackEvent("project_discovery_opened", {
+                          source: "navigation",
+                        }),
+                      )
+                    : {})}
                   href={k ? "#/" + n.toLowerCase() : "#/"}
                   key={n}
                   aria-current={page === k ? "page" : undefined}
@@ -1049,11 +1096,6 @@ export default function App() {
           </div>
         ) : (
           body
-        )}
-        {page === 1 && (projects?.length || 0) > limit && (
-          <button className="primary my-4" onClick={() => more(limit + 20)}>
-            Show more
-          </button>
         )}
       </main>
       {!!compare.length && [0, 2, 3].includes(page) && (

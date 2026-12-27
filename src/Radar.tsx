@@ -1,3 +1,4 @@
+import { activation, trackEvent } from "./analytics";
 import { memo, useMemo, useState } from "react";
 import {
   ArrowUpRight,
@@ -262,7 +263,12 @@ export function ProjectRadar({
           details.
         </p>
       )}
-      <a href="#/projects">
+      <a
+        href="#/projects"
+        {...activation(() =>
+          trackEvent("project_discovery_opened", { source: "navigation" }),
+        )}
+      >
         Explore all projects <ArrowUpRight />
       </a>
     </div>

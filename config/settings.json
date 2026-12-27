@@ -18,5 +18,8 @@
   "oldDays": 30,
   "retention": 3,
   "season": 7,
-  "guideChecks": 10
+  "guideChecks": 10,
+  "guidelineRequests": 12,
+  "guidelineRefreshDays": 7,
+  "guidelineExpiryDays": 14
 }

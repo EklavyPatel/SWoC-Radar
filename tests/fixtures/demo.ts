@@ -68,7 +68,16 @@ export function fixture(count = 12): Data {
         "Fix hard-to-read text in secondary buttons and field hints.",
         "Write a setup guide with commands and troubleshooting steps.",
       ][repo],
-      ...(k===0?{preview:"Update the pandas importer to handle empty cells and add a regression test. Expected values should match the criteria in import.py. Run pytest before submitting.",descriptionVersion:3,truncated:false,description:"Update the pandas importer to handle empty cells and add a regression test. Expected values should match the criteria in `import.py`. Run `pytest` before submitting.\n\n```sh\npytest tests/test_import.py -k test_missing_values_in_the_input_file\n```"}:{}),
+      ...(k === 0
+        ? {
+            preview:
+              "Update the pandas importer to handle empty cells and add a regression test. Expected values should match the criteria in import.py. Run pytest before submitting.",
+            descriptionVersion: 3,
+            truncated: false,
+            description:
+              "Update the pandas importer to handle empty cells and add a regression test. Expected values should match the criteria in `import.py`. Run `pytest` before submitting.\n\n```sh\npytest tests/test_import.py -k test_missing_values_in_the_input_file\n```",
+          }
+        : {}),
       created: at(k * 12 + 1),
       updated: at(k + 1),
       activity: at(k * 6 + 1),
@@ -122,4 +131,46 @@ export function fixture(count = 12): Data {
       requests: 0,
     },
   };
+}
+
+// Keep the legacy test fixture intact. These instructions are simulated.
+export function demoFixture() {
+  const data = fixture();
+  for (const [i, mode] of (
+    [
+      "IDEAS_WELCOME",
+      "DISCUSS_FIRST",
+      "EXISTING_ISSUES_ONLY",
+      "UNKNOWN",
+    ] as const
+  ).entries()) {
+    const p = {
+      ...data.repos[i],
+      id: data.repos.length,
+      project: ["Seed library", "Trail map", "Color lab", "Workbench"][i],
+    };
+    p.full = "demo/" + p.project.toLowerCase().replace(" ", "-");
+    p.url = "https://github.com/" + p.full;
+    p.description = "Demonstration project with no indexed issues.";
+    if (mode !== "UNKNOWN")
+      p.contribution = {
+        id: p.id,
+        full: p.full,
+        mode,
+        source: "Demo README",
+        url: p.url + "#readme",
+        excerpt: [
+          "Suggest a new tool for gardeners.",
+          "Discuss changes before opening an issue.",
+          "Only work on assigned issues.",
+        ][i],
+        checked: data.at,
+        expires: new Date(Date.now() + 86400000).toISOString(),
+        rule: 1,
+        confidence: "explicit",
+      };
+    data.repos.push(p);
+  }
+  data.coverage.discovered = data.coverage.scanned = data.repos.length;
+  return data;
 }

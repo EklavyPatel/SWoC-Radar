@@ -61,7 +61,34 @@ export const aliases = new Map(
 export const label = (s: string) =>
   s[0] +
   s.slice(1).toLowerCase().replaceAll("_", " ").replace("open pr", "open PR");
+export const contributionModes = [
+  "IDEAS_WELCOME",
+  "DISCUSS_FIRST",
+  "EXISTING_ISSUES_ONLY",
+  "UNKNOWN",
+] as const;
+const citation = z.object({
+  source: str.max(180),
+  url: str.url(),
+  excerpt: str.max(240),
+});
+export const contribution = citation.extend({
+  id: num,
+  full: str,
+  mode: z.enum(contributionModes),
+  checked: time,
+  expires: time,
+  rule: num,
+  confidence: z.enum(["reviewed", "explicit", "unverified"]),
+  destination: str.url().optional(),
+  instructions: str.max(400).optional(),
+  conflict: citation.optional(),
+});
 const project = z.object({
+  contribution: contribution.optional().catch(undefined),
+  pushed: time.nullish().catch(undefined),
+  category: str.max(60).optional().catch(undefined),
+  inactiveReason: str.optional(),
   id: num,
   full: str,
   url: github,
@@ -291,7 +318,7 @@ export async function load() {
     if (embedded) return schema.parse(JSON.parse(embedded));
   }
   if (import.meta.env.MODE === "demo")
-    return schema.parse((await import("../tests/fixtures/demo")).fixture());
+    return schema.parse((await import("../tests/fixtures/demo")).demoFixture());
   const base = import.meta.env.BASE_URL + "data/";
   const get = async (path: string) => {
     const r = await fetch(base + path, {

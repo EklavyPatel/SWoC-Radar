@@ -185,3 +185,46 @@ it("tracks only explicit shortlist completion, including zero results", async ()
     has_results: "no",
   });
 });
+
+it("counts a single private draft action under StrictMode and respects withdrawal", async () => {
+  const a = await setup();
+  const { default: Details } = await import("../../src/ProjectDetails");
+  const { recommendProject } = await import("../../src/projectDiscovery");
+  const { initial } = await import("../../src/data");
+  const { demoFixture } = await import("../fixtures/demo");
+  const p = demoFixture().repos[4];
+  const r = recommendProject(p, initial.profile, [], Date.now(), "today");
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
+  const view = () => (
+    <StrictMode>
+      <Details r={r} close={() => {}} />
+    </StrictMode>
+  );
+  a.trackEvent("idea_proposal_started", { source: "drawer" });
+  a.setConsent("allow");
+  a.trackPageView("/projects");
+  script!.dispatchEvent(new Event("load"));
+  const ui = render(view());
+  fireEvent.click(screen.getByText("Prepare my idea"));
+  fireEvent.change(screen.getByLabelText("Proposed idea"), {
+    target: { value: "private draft" },
+  });
+  ui.rerender(view());
+  expect(calls("idea_proposal_started")).toHaveLength(1);
+  const extra = {
+    source: "drawer" as const,
+    title: "private draft",
+    full: p.full,
+  };
+  a.trackEvent("project_details_opened", extra);
+  a.setConsent("decline");
+  a.trackEvent("project_details_opened", extra);
+  expect(calls("project_details_opened")).toHaveLength(1);
+  expect(JSON.stringify(tag.mock.calls)).not.toContain("private draft");
+  expect(JSON.stringify(tag.mock.calls)).not.toContain(p.full);
+});

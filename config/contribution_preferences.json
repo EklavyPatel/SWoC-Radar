@@ -1,0 +1,30 @@
+[
+  {
+    "id": 1275826338,
+    "full": "praveenscience/One-File-Tools",
+    "mode": "IDEAS_WELCOME",
+    "source": "Contributing.md",
+    "url": "https://github.com/praveenscience/One-File-Tools/blob/main/Contributing.md#proposing-a-new-idea",
+    "excerpt": "Open a New Tool Idea issue using the issue template.",
+    "destination": "https://github.com/praveenscience/One-File-Tools/issues/new?template=new-tool-idea.yml",
+    "instructions": "Check the Ideas Board for duplicates. Use New Tool Idea for a standalone HTML utility and wait for assignment.",
+    "checked": "2026-12-27T04:24:00Z",
+    "expires": "2027-01-26T04:24:00Z",
+    "confidence": "reviewed",
+    "rule": 1
+  },
+  {
+    "id": 1100462764,
+    "full": "Manu577228/50-LLD-Problems-Solved",
+    "mode": "IDEAS_WELCOME",
+    "source": "README.md",
+    "url": "https://github.com/Manu577228/50-LLD-Problems-Solved/blob/master/README.md",
+    "excerpt": "Suggest a new problem by opening an issue",
+    "destination": "https://github.com/Manu577228/50-LLD-Problems-Solved/issues/new",
+    "instructions": "Check the existing problem list, then suggest a new low-level design problem in an issue.",
+    "checked": "2026-12-27T04:24:00Z",
+    "expires": "2027-01-26T04:24:00Z",
+    "confidence": "reviewed",
+    "rule": 1
+  }
+]

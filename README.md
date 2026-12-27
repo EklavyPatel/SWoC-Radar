@@ -1,26 +1,49 @@
 # SWoC Radar
 
-**Find your next contribution.** · [Open SWoC Radar](https://eklavypatel.github.io/SWoC-Radar/)
+**Find your next contribution.** Discover issues, explore SWoC projects or bring your own idea.
 
-I built SWoC Radar for the Social Winter of Code Season 7 Codex Onboarding Challenge.
+[Find issues](https://eklavypatel.github.io/SWoC-Radar/#/) · [Explore projects](https://eklavypatel.github.io/SWoC-Radar/#/projects) · [Open to ideas](https://eklavypatel.github.io/SWoC-Radar/#/projects?view=ideas)
 
-Finding an unclaimed issue during Social Winter of Code can mean visiting dozens of repositories, checking assignments, scrolling through discussions and looking for open pull requests. SWoC Radar collects those public signals and lets you compare opportunities against your skills in one searchable view.
+SWoC Radar is an independent community tool built for the Social Winter of Code Season 7 Codex Onboarding Challenge. You can compare public GitHub evidence, find projects that match your skills and prepare a proposal without signing in.
 
-[Mobile discovery](submission/screenshots/live/mobile.png) · [Personalized results](submission/screenshots/live/personalized.png) · [Evidence](submission/screenshots/live/evidence.png) · [Saved issues](submission/screenshots/live/saved.png) · [Projects](submission/screenshots/live/projects.png)
+![SWoC Radar with issue discovery, project exploration and the project radar](docs/v3/screenshots/after-home-1440.png)
 
-![Live discovery with project radar and issue evidence coverage](submission/screenshots/live/desktop.png)
+## Three ways to contribute
 
-These screenshots show the public site on 24 December 2026. Counts change with every refresh. The original fixture walkthrough lives separately in [submission/screenshots](submission/screenshots).
+| Start here | What to do |
+| --- | --- |
+| Find my first issue | Choose skills, experience and available time. Inspect the shortlist and verify the issue on GitHub before asking for assignment. |
+| [Recommended for you](https://eklavypatel.github.io/SWoC-Radar/#/projects?view=skills) | Save your skills or review suggestions from a public GitHub profile. Combine technology, language, activity and contribution filters. |
+| [Bring your own idea](https://eklavypatel.github.io/SWoC-Radar/#/projects?view=ideas) | Open a project, read the dated evidence and check for duplicates. Select **Prepare my idea** to draft Markdown. Copy the draft before closing the drawer. |
 
-## V2.1 local review
+## Project discovery in V3
+
+Projects remain visible with zero indexed issues. [Few indexed issues](https://eklavypatel.github.io/SWoC-Radar/#/projects?view=few) shows scanned projects with up to three. **Worth exploring** rotates a small selection daily. Project recommendations prioritize skill compatibility independently of issue ranking.
+
+![Projects with explicit invitations to propose ideas](docs/v3/screenshots/after-ideas-1440.png)
+
+| Badge | Next step |
+| --- | --- |
+| Ideas welcome | Follow the public instructions and use the requested template or destination. |
+| Discuss first | Ask the maintainers before filing an issue or starting work. |
+| Existing issues only | Choose a listed issue and follow the assignment process. |
+| Guidelines not verified | Check the current README or contribution guide. Evidence may be missing, conflicting or expired. |
+
+For example, [One-File-Tools](https://github.com/praveenscience/One-File-Tools/blob/main/Contributing.md#proposing-a-new-idea) provides a New Tool Idea template, and [50-LLD-Problems-Solved](https://github.com/Manu577228/50-LLD-Problems-Solved/blob/master/README.md) invites design problem suggestions. Always recheck the source and wait for maintainer approval. Acceptance, assignment and SWoC points are never guaranteed.
+
+Maintainers can [request a correction or inclusion](https://github.com/EklavyPatel/SWoC-Radar/issues/new?template=project-information.yml) with public evidence. Requests are reviewed before publication.
+
+[Mobile project list](docs/v3/screenshots/after-projects-390.png) · [Mobile project details](docs/v3/screenshots/after-drawer-390.png). Screenshots use a public snapshot from 27 December 2026. Counts change as the index refreshes.
+
+## Issue recommendations
 
 Discover now links directly to **Find my first issue** and **Personalize with GitHub**. The guide checks issue-specific skills and estimated scope separately from project technologies. It can return fewer than five results. Expand **Why this pick** for the evidence. **SWoC-labelled only** is a filter. **Prioritize SWoC-labelled issues** changes ordering. Neither guarantees eligibility.
 
 See the [comparison](docs/v2.1/recommendation-benchmarks.md), [profile sampling](docs/v2.1/profile-analysis.md), [coverage audit](docs/v2.1/coverage-analysis.md) and [local release checks](docs/v2.1/deployment-checklist.md). The [description migration](docs/v2.1/markdown-root-cause.md) requires approved collector refreshes. Run `python -m collector.main --dry-run-migration` for a read-only local estimate.
 
-## What’s new in V2
+## Contributor tools
 
-The screenshots above document the earlier release. Open **Preferences** or the **command palette** to use the new setup tools. Try `npm run demo` for a separate demonstration inventory or follow the real collection steps below.
+Open **Preferences** or the **command palette** to use the new setup tools. Try `npm run demo` for a separate demonstration inventory or follow the real collection steps below.
 
 - **Find my first issue** builds a shortlist of up to five checked beginner opportunities. Save the draft, change interests or start again. Time preferences use explicit estimates only.
 - **Personalize with GitHub** reads public project metadata on demand. Review suggestions before merging or replacing skills. An observed language does not prove expertise. [Profile review](docs/v2/profile-personalization.md) covers sampling and disconnect.
@@ -126,6 +149,8 @@ Python uses requests, Pydantic and the standard HTML parser. The client uses str
 
 Each scheduled run checks the official directory for additions and verifies new repository links before scanning them. Full reconciliation runs daily to recheck existing repositories, redirects and unavailable links. A failed directory read retains the previous registry.
 
+Guideline checks run after issue collection and verification. Each refresh can use up to 12 spare requests within the existing budget. The collector reuses unchanged files, resumes partial checks, revisits evidence after seven days and expires automated evidence after fourteen days. A busy issue queue can delay enrichment. Reviewed [contribution preferences](config/contribution_preferences.json) have their own expiry dates. A template alone or a low issue count cannot establish an invitation.
+
 The default limits in config/settings.json are 3,200 calls per run, 30 remaining requests reserved, 1,800 deep candidates, 25 pages per list and 3,000 seconds. GitHub response headers can shorten a run. The collector is sequential, caches local ETags and backs off on secondary limits. CI carries only sanitized state between runners. Overdue checks run first. Spare capacity renews discussion evidence 8–12 hours before expiry and PR evidence 4–6 hours before expiry. Checks still expire after 24 and 8 hours respectively. Large inventories or delayed schedules may require multiple cycles. See [troubleshooting](docs/troubleshooting.md).
 
 ## Test and build
@@ -154,7 +179,7 @@ CI runs credential-free checks. Refresh Radar runs on application changes to mai
 
 ## Privacy and limitations
 
-Optional Google Analytics 4 uses cookies after opt-in on the production site to measure visits, returns and feature use. Change consent in Preferences. Search text, usernames, issue links and notes are excluded. No registration, automatic comments or assignment requests.
+Optional Google Analytics 4 uses cookies after opt-in on the production site to measure visits, returns and feature use. Change consent in Preferences. Search text, usernames, issue links, proposal drafts and notes are excluded. Drafts stay in the drawer until you close it. Radar never submits them. No registration, automatic comments or assignment requests.
 
 Set the Actions repository variable `VITE_GA4_MEASUREMENT_ID` to the web stream ID to enable the choice. Leave it empty to disable analytics. Turn off Enhanced measurement in the stream, including browser history page views, outbound clicks, site search and forms. Radar sends manual page views and selected interactions only.
 

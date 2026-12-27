@@ -208,3 +208,29 @@ for (const [width, height] of [
     await upgrade(page, width, height);
   });
 }
+
+test("project guidance and private proposal", async ({ page }) => {
+  test.skip(smoke);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("link", { name: "Bring your own idea" }).click();
+  const card = page.locator(".projectCard");
+  await expect(card).toHaveCount(1);
+  await expect(card).toContainText("Seed library");
+  await expect(card.getByText("View issues")).toHaveCount(0);
+  const explore = card.getByRole("button", { name: "Explore project" });
+  await explore.click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByText("Prepare my idea").click();
+  await dialog.getByLabel("Proposed idea").fill("A seed calendar");
+  await expect(dialog.locator("pre")).toHaveText(
+    "## Proposed idea\n\nA seed calendar",
+  );
+  await page.keyboard.press("Escape");
+  await expect(explore).toBeFocused();
+  await page.getByRole("link", { name: "Few indexed issues" }).click();
+  await expect(
+    page.locator(".projectCard").filter({ hasText: "Workbench" }),
+  ).toContainText("Guidelines not verified");
+  await page.goBack();
+  await expect(card).toHaveCount(1);
+});

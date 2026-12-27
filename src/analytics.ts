@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { experience, levels, statuses, type Issue } from "./data";
+import {
+  contributionModes,
+  experience,
+  levels,
+  statuses,
+  type Issue,
+} from "./data";
 import { program } from "./program";
 
 const id = import.meta.env.VITE_GA4_MEASUREMENT_ID ?? "";
@@ -28,7 +34,32 @@ export type IssueSource = (typeof sources)[number];
 function eventSchemas() {
   const yesNo = z.enum(["yes", "no"]);
   const count = z.number().int().nonnegative();
+  const discovery = z.object({
+    source: z.enum([
+      "navigation",
+      "home",
+      "switch",
+      "directory",
+      "recommendations",
+      "worth_exploring",
+      "drawer",
+      "ideas",
+    ]),
+    contribution_mode: z.enum(contributionModes).optional(),
+    result_count: count.optional(),
+    match_bucket: z.enum(["none", "one", "multiple"]).optional(),
+    has_available_issues: yesNo.optional(),
+  });
   return {
+    project_discovery_opened: discovery,
+    idea_projects_viewed: discovery,
+    project_details_opened: discovery,
+    project_recommendation_clicked: discovery,
+    contribution_guide_opened: discovery,
+    idea_proposal_started: discovery,
+    idea_proposal_copied: discovery,
+    idea_destination_clicked: discovery,
+    project_information_update_clicked: discovery,
     github_issue_open: z.object({
       source: z.enum(sources),
       difficulty: z.enum(levels.map((x) => x.toLowerCase())).optional(),

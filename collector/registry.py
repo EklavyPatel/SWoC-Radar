@@ -145,9 +145,11 @@ def registry(client, state, at, args):
             owner, short = full.split("/")
             retained = next((p for p in old if p["full"] == full and p["id"] == repo["id"]), {})
             result[repo["id"]] = dict(
-                **{k: retained[k] for k in ("guide", "guideChecked") if k in retained},
+                **{k: retained[k] for k in ("guide", "guideChecked", "contribution") if k in retained},
                 id=repo["id"],
                 owner=owner,
+                branch=repo.get("default_branch"),
+                pushed=repo.get("pushed_at"),
                 name=short,
                 full=full,
                 url="https://github.com/" + full,
@@ -159,6 +161,15 @@ def registry(client, state, at, args):
                 source=meta["source"],
                 season=settings["season"],
                 verified=at,
+                inactiveReason=(
+                    "Archived"
+                    if repo["archived"]
+                    else "Disabled"
+                    if repo["disabled"]
+                    else "Issues disabled"
+                    if not repo["has_issues"]
+                    else ""
+                ),
                 active=repo["has_issues"] and not repo["archived"] and not repo["disabled"],
             )
         except (Failure, ValueError, KeyError, TypeError) as e:

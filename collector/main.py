@@ -14,6 +14,7 @@ from .content import fields, excerpt
 from .technology import evidence
 from .migration import pending, recover, targets
 from .storage import read, write, age, now, settings
+from .guidelines import enrich_guidelines
 from .registry import registry, normalize
 from .github_client import Client, Failure, log
 
@@ -392,6 +393,8 @@ def collect(client, state, args, at):
             p["guideChecked"] = at
         except (Failure, KeyError, TypeError, AttributeError):
             continue
+    if not any(q for _, q in queues) and not early:
+        enrich_guidelines(client, [p for p in projects if p["full"] not in failed], state, at)
     for key in issues:
         closed.pop(str(key), None)
     aggregate(projects, issues.values(), at)

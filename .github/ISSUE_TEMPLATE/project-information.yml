@@ -1,0 +1,17 @@
+name: Update project information
+description: Request inclusion or correct public contribution guidance. A human reviews every request.
+title: "[Project information] "
+body:
+  - type: input
+    id: repository
+    attributes:
+      label: Public GitHub repository URL
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Public evidence and requested correction
+      description: Link to the SWoC listing, README or contribution guide. Quote the relevant instructions and include the preferred proposal destination. Omit private information.
+    validations:
+      required: true
