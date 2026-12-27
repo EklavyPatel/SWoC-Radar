@@ -1,6 +1,8 @@
 import { useEffect, useSyncExternalStore } from "react";
 import {
   analyticsAvailable,
+  googleAvailable,
+  umamiAvailable,
   consentChoice,
   subscribeConsent,
   setConsent,
@@ -10,7 +12,7 @@ import {
 export function AnalyticsChoice({ pathname }: { pathname?: string }) {
   const choice = useSyncExternalStore(subscribeConsent, consentChoice);
   useEffect(() => {
-    if (!pathname || choice !== "allow") return;
+    if (!pathname || choice === "decline") return;
     const view = () => trackPageView(pathname);
     view();
     document.addEventListener("visibilitychange", view);
@@ -20,8 +22,11 @@ export function AnalyticsChoice({ pathname }: { pathname?: string }) {
   return (
     <section className="notice" aria-label="Analytics preferences">
       <p>
-        Optional Google Analytics uses cookies to measure visits, return visits
-        and feature use. Change your choice in Preferences.
+        {umamiAvailable &&
+          "Umami counts page views without cookies by default. Decline to stop future counts. "}
+        {googleAvailable &&
+          "Google Analytics uses cookies to measure visits and feature use only if you allow it. "}
+        Change your choice in Preferences.
       </p>
       <div className="row wrap">
         <button

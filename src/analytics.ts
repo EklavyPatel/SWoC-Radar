@@ -12,13 +12,20 @@ const id = import.meta.env.VITE_GA4_MEASUREMENT_ID ?? "";
 const base = "https://eklavypatel.github.io/SWoC-Radar/";
 const key = "swoc-radar-analytics-consent";
 const prefix = "swocradar";
-export const analyticsAvailable =
+const productionSite =
   import.meta.env.PROD &&
   import.meta.env.MODE === "production" &&
   !import.meta.env.VITEST &&
   !navigator.webdriver &&
-  location.origin + location.pathname === base &&
-  /^G-[A-Z0-9]{10}$/.test(id);
+  location.origin + location.pathname === base;
+export const googleAvailable = productionSite && /^G-[A-Z0-9]{10}$/.test(id);
+const website =
+  import.meta.env.VITE_UMAMI_WEBSITE_ID ??
+  "8732dd68-4526-4cd1-ab13-b2acda2dfca7";
+export const umamiAvailable =
+  productionSite &&
+  /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(website);
+export const analyticsAvailable = googleAvailable || umamiAvailable;
 
 const sources = [
   "discover",
@@ -118,7 +125,7 @@ export function subscribeConsent(listener: () => void) {
   };
 }
 export function analyticsEnabled() {
-  return analyticsAvailable && choice === "allow";
+  return googleAvailable && choice === "allow";
 }
 
 type Tag = (...args: unknown[]) => void;
@@ -147,12 +154,12 @@ function applyChoice(next: Choice) {
   pending.length = 0;
   const enabled = analyticsEnabled();
   try {
-    Reflect.set(window, "ga-disable-" + id, !enabled);
+    if (googleAvailable) Reflect.set(window, "ga-disable-" + id, !enabled);
     if (configured)
       command("consent", "update", {
         analytics_storage: enabled ? "granted" : "denied",
       });
-    if (withdrawing) {
+    if (googleAvailable && withdrawing) {
       for (const name of [prefix + "_ga", prefix + "_ga_" + id.slice(2)]) {
         document.cookie =
           name + "=; Max-Age=0; Path=/SWoC-Radar/; Secure; SameSite=Lax";
@@ -246,9 +253,46 @@ const pages = new Map([
   ["/tracker", "Tracker"],
   ["/about", "About"],
 ]);
+let lastCounted: string | undefined;
+async function countPage(title: string) {
+  if (
+    !umamiAvailable ||
+    choice === "decline" ||
+    lastCounted === title ||
+    navigator.doNotTrack === "1" ||
+    ("globalPrivacyControl" in navigator &&
+      navigator.globalPrivacyControl === true)
+  )
+    return;
+  lastCounted = title;
+  try {
+    await fetch("https://gateway.umami.is/api/send", {
+      method: "POST",
+      credentials: "omit",
+      referrerPolicy: "no-referrer",
+      redirect: "error",
+      keepalive: true,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "event",
+        payload: {
+          website,
+          hostname: location.hostname,
+          url:
+            "/SWoC-Radar/" + (title === "Discover" ? "" : title.toLowerCase()),
+          title,
+        },
+      }),
+    });
+  } catch {
+    // A blocked counter must never interrupt navigation.
+  }
+}
 export function trackPageView(pathname: string) {
-  if (!analyticsEnabled() || document.hidden) return;
+  if (document.hidden) return;
   const title = pages.get(pathname) ?? "Discover";
+  void countPage(title);
+  if (!analyticsEnabled()) return;
   if (page?.page_title === title) return;
   const query = new URLSearchParams(location.search);
   const campaign = "utm_source=discord&utm_medium=community&utm_campaign=swoc7";

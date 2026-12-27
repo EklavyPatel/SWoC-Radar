@@ -9,12 +9,13 @@ const calls = (event: string) =>
   tag.mock.calls.filter(([cmd, name]) => cmd === "event" && name === event);
 const campaign = "?utm_source=discord&utm_medium=community&utm_campaign=swoc7";
 let script: HTMLScriptElement | undefined;
-async function setup(id = "G-0000000000", query = "") {
+async function setup(id = "G-0000000000", query = "", umami = "") {
   vi.resetModules();
   vi.stubEnv("PROD", true);
   vi.stubEnv("MODE", "production");
   vi.stubEnv("VITEST", undefined);
   vi.stubEnv("VITE_GA4_MEASUREMENT_ID", id);
+  vi.stubEnv("VITE_UMAMI_WEBSITE_ID", umami);
   vi.stubGlobal("gtag", tag);
   history.replaceState(null, "", "/SWoC-Radar/" + query + "#/?filters=private");
   vi.spyOn(document.head, "appendChild").mockImplementation((node) => {
@@ -227,4 +228,63 @@ it("counts a single private draft action under StrictMode and respects withdrawa
   expect(calls("project_details_opened")).toHaveLength(1);
   expect(JSON.stringify(tag.mock.calls)).not.toContain("private draft");
   expect(JSON.stringify(tag.mock.calls)).not.toContain(p.full);
+});
+
+const website = "12345678-1234-4567-8123-123456789abc";
+it("counts only canonical pages before opt-in and respects withdrawal", async () => {
+  const post = vi.fn().mockResolvedValue({});
+  vi.stubGlobal("fetch", post);
+  const a = await setup(undefined, "?token=private", website);
+  a.trackPageView("/");
+  a.trackPageView("/");
+  expect(script).toBeUndefined();
+  expect(post).toHaveBeenCalledTimes(1);
+  expect(post).toHaveBeenCalledWith(
+    "https://gateway.umami.is/api/send",
+    expect.objectContaining({
+      method: "POST",
+      credentials: "omit",
+      referrerPolicy: "no-referrer",
+    }),
+  );
+  expect(JSON.parse(post.mock.calls[0][1].body)).toEqual({
+    type: "event",
+    payload: {
+      website,
+      hostname: "eklavypatel.github.io",
+      url: "/SWoC-Radar/",
+      title: "Discover",
+    },
+  });
+  a.setConsent("allow");
+  a.trackPageView("/");
+  a.trackPageView("/projects");
+  expect(script).toBeDefined();
+  a.setConsent("decline");
+  a.trackPageView("/saved");
+  expect(post).toHaveBeenCalledTimes(2);
+});
+it.each([{ doNotTrack: "1" }, { globalPrivacyControl: true }])(
+  "respects %o",
+  async (signal) => {
+    vi.stubGlobal("navigator", signal);
+    const post = vi.fn();
+    vi.stubGlobal("fetch", post);
+    const a = await setup("", "", website);
+    expect(a.umamiAvailable).toBe(true);
+    a.trackPageView("/");
+    expect(post).not.toHaveBeenCalled();
+  },
+);
+it("honors a stored decline and runs independently of Google", async () => {
+  localStorage.setItem("swoc-radar-analytics-consent", "decline");
+  const post = vi.fn().mockRejectedValue(new Error("blocked"));
+  vi.stubGlobal("fetch", post);
+  const a = await setup("", "", website);
+  a.trackPageView("/");
+  expect(post).not.toHaveBeenCalled();
+  a.setConsent("allow");
+  a.trackPageView("/");
+  expect(post).toHaveBeenCalledTimes(1);
+  expect(script).toBeUndefined();
 });

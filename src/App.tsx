@@ -1,6 +1,7 @@
 import {
   activation,
   analyticsAvailable,
+  umamiAvailable,
   analyticsEnabled,
   captureTracking,
   issueLink,
@@ -569,6 +570,8 @@ export default function App() {
         <h3>Privacy</h3>
         <p>
           Preferences, bookmarks and tracker notes stay in this browser.
+          {umamiAvailable &&
+            "Umami receives page names by default without cookies. It can see your IP address and browser information. Decline analytics in Preferences to stop future counts. "}
           Optional Google Analytics uses cookies after opt-in to measure visits
           and feature use. It excludes search text, usernames and issue links.
           Change consent or reset local data in Preferences.{" "}

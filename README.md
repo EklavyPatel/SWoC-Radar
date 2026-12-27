@@ -181,7 +181,11 @@ CI runs credential-free checks. Refresh Radar runs on application changes to mai
 
 Optional Google Analytics 4 uses cookies after opt-in on the production site to measure visits, returns and feature use. Change consent in Preferences. Search text, usernames, issue links, proposal drafts and notes are excluded. Drafts stay in the drawer until you close it. Radar never submits them. No registration, automatic comments or assignment requests.
 
-Set the Actions repository variable `VITE_GA4_MEASUREMENT_ID` to the web stream ID to enable the choice. Leave it empty to disable analytics. Turn off Enhanced measurement in the stream, including browser history page views, outbound clicks, site search and forms. Radar sends manual page views and selected interactions only.
+Set the Actions repository variable `VITE_GA4_MEASUREMENT_ID` to the web stream ID to enable the choice. Leave it empty to disable Google Analytics. Turn off Enhanced measurement in the stream, including browser history page views, outbound clicks, site search and forms. Radar sends manual page views and selected interactions only.
+
+Umami Cloud counts page views on the exact production URL only. The public website ID is configured in `src/analytics.ts`. Override it at build time with `VITE_UMAMI_WEBSITE_ID` or set that build environment variable to an empty string to disable Umami. Changes take effect on the next production build.
+
+With Umami enabled, opening a visible page sends a count even if the consent banner is unanswered. A stored decline, Do Not Track or Global Privacy Control prevents Umami requests. Declining stops future counts. The [Umami endpoint](https://docs.umami.is/docs/api/sending-stats) receives the website ID, hostname, canonical page path and title, plus normal connection information such as IP address and browser headers. Radar omits cookies, referrers, queries, fragments and user IDs. Page views can include repeat visits and blocked requests can leave gaps. Umami reports separately from GA4.
 
 Issue Markdown renders through an allowlist of React elements. Raw HTML and automatic image loads are disabled. Never share state/cache, tokens, local notes or .env files. Public snapshots contain issue excerpts, relevant links and public assignee logins. Private or offline work may be invisible. English rules can miss indirect claims, ambiguous PR references and repository-specific conventions. Stale records and unscanned projects need manual verification. An unavailable snapshot displays recovery guidance.
 
