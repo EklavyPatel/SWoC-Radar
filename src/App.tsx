@@ -613,7 +613,19 @@ export default function App() {
                 </div>
                 <h1>Find your next contribution.</h1>
                 <p className="mastCopy">
-                  Discover issues, explore SWoC projects or bring your own idea.
+                  {profile.skills.length ? (
+                    <>
+                      Your feed is personalized for{" "}
+                      {profile.skills.slice(0, 3).join(", ")}
+                      {profile.skills.length > 3
+                        ? " +" + (profile.skills.length - 3)
+                        : ""}
+                      .{" "}
+                      <button onClick={() => show("prefs")}>Edit skills</button>
+                    </>
+                  ) : (
+                    "Discover issues, explore SWoC projects or bring your own idea."
+                  )}
                 </p>
                 <div className="mastActions">
                   {flags.enableFirstContributionMode && (
@@ -658,14 +670,6 @@ export default function App() {
                     >
                       <Github />
                       Personalize with GitHub
-                    </button>
-                  )}
-                  {profile.skills.length > 0 && (
-                    <button onClick={() => show("prefs")}>
-                      Edit skills · {profile.skills.slice(0, 2).join(", ")}
-                      {profile.skills.length > 2
-                        ? " +" + (profile.skills.length - 2)
-                        : ""}
                     </button>
                   )}
                 </div>
